@@ -1,0 +1,26 @@
+server:
+  host: "0.0.0.0"
+  simulation_port: 50062
+
+simulation:
+  timestep: 0.005
+  default_stream_rate_hz: 60
+  max_stream_rate_hz: 120
+  asset_root: "assets"
+  headless: true
+
+tasks:
+  registry:
+    pick_place:
+      scene_id: "pick_place_dm_control"
+      mjcf_path: "assets/tasks/pick_place/scene.xml"
+    push_t:
+      scene_id: "push_t_dm_control"
+      mjcf_path: "assets/tasks/push_t/scene.xml"
+    insert_block:
+      scene_id: "insert_block_dm_control"
+      mjcf_path: "assets/tasks/insert_block/scene.xml"
+
+telemetry:
+  enabled: false
+  event_address: "localhost:50063"

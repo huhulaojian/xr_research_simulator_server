@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "xr-research-simulator-server"
+version = "0.1.0"
+description = "Independent dm_control-based simulator server for XR teleoperation research."
+requires-python = ">=3.10"
+dependencies = [
+  "dm-control>=1.0.20",
+  "grpcio>=1.60",
+  "grpcio-tools>=1.60",
+  "numpy>=1.24",
+  "protobuf>=4.25",
+  "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "ruff>=0.6",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"

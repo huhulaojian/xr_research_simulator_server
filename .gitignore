@@ -1,0 +1,54 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.pyre/
+.coverage
+htmlcov/
+
+# Python packaging/build artifacts
+build/
+dist/
+*.egg-info/
+*.egg
+
+# Local Python environments
+.venv/
+venv/
+env/
+.env
+.env.*
+
+# Generated protobuf/gRPC Python files
+src/simulator_server/generated/
+
+# ROS2/colcon workspace artifacts
+build/
+install/
+log/
+.colcon/
+
+# MuJoCo/dm_control local runtime files
+*.mjb
+*.stl.cache
+
+# Logs and local run output
+*.log
+logs/
+tmp/
+temp/
+
+# Editor and OS files
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Local Codex/agent workspace metadata
+.agents/
+.codex/

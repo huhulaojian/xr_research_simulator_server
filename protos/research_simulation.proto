@@ -1,0 +1,181 @@
+syntax = "proto3";
+
+package research_simulation;
+
+message Ack {
+  bool ok = 1;
+  string message = 2;
+}
+
+message Vector3 {
+  float x = 1;
+  float y = 2;
+  float z = 3;
+}
+
+message Quaternion {
+  float x = 1;
+  float y = 2;
+  float z = 3;
+  float w = 4;
+}
+
+message Pose {
+  Vector3 position = 1;
+  Quaternion rotation = 2;
+}
+
+message TrialContext {
+  string subject_id = 1;
+  string session_id = 2;
+  string trial_id = 3;
+  string task_type = 4;
+  string robot_type = 5;
+  string robot_id = 6;
+  string control_mode = 7;
+  string condition_id = 8;
+  string condition_label = 9;
+  int32 randomized_order_index = 10;
+  int64 layout_anchor_utc_ms = 11;
+  string client_id = 12;
+}
+
+message RobotConfig {
+  string robot_type = 1;
+  repeated string joint_names = 2;
+  repeated float joint_min = 3;
+  repeated float joint_max = 4;
+}
+
+message ObjectConfig {
+  string object_id = 1;
+  string semantic_type = 2;
+  string body_name = 3;
+  Pose initial_pose = 4;
+}
+
+message SceneConfig {
+  string scene_id = 1;
+  string task_type = 2;
+  string robot_type = 3;
+  RobotConfig robot_config = 4;
+  repeated ObjectConfig objects = 5;
+}
+
+message LoadTaskRequest {
+  string client_id = 1;
+  string robot_type = 2;
+  string task_type = 3;
+}
+
+message LoadTaskResponse {
+  Ack ack = 1;
+  SceneConfig scene_config = 2;
+}
+
+message ResetTrialRequest {
+  string client_id = 1;
+  TrialContext trial_context = 2;
+  uint32 random_seed = 3;
+}
+
+message ResetTrialResponse {
+  Ack ack = 1;
+  SceneConfig scene_config = 2;
+}
+
+message StartTrialRequest {
+  string client_id = 1;
+  string trial_id = 2;
+}
+
+message StartTrialResponse {
+  Ack ack = 1;
+  double sim_time = 2;
+}
+
+message StopTrialRequest {
+  string client_id = 1;
+  string trial_id = 2;
+  string reason = 3;
+}
+
+message StopTrialResponse {
+  Ack ack = 1;
+  double sim_time = 2;
+}
+
+message StateStreamRequest {
+  string client_id = 1;
+  string trial_id = 2;
+  float target_rate_hz = 3;
+  bool include_robot = 4;
+  bool include_objects = 5;
+  bool include_contacts = 6;
+}
+
+message RobotJointState {
+  // Joint names are optional in high-frequency frames. If omitted, use the
+  // most recent RobotConfig.joint_names ordering.
+  repeated string joint_names = 1;
+  repeated float qpos = 2;
+  repeated float qvel = 3;
+}
+
+message ObjectPose {
+  string object_id = 1;
+  Pose pose = 2;
+}
+
+message ContactState {
+  string contact_id = 1;
+  string body_a = 2;
+  string body_b = 3;
+  string object_id_a = 4;
+  string object_id_b = 5;
+  Vector3 position = 6;
+  Vector3 normal = 7;
+  float normal_force = 8;
+}
+
+message TaskMetrics {
+  string task_state = 1;
+  string payload_json = 2;
+}
+
+message SimulationStateFrame {
+  string trial_id = 1;
+  uint64 sequence = 2;
+  double sim_time = 3;
+  int64 timestamp_utc_ms = 4;
+  RobotJointState robot = 5;
+  repeated ObjectPose object_poses = 6;
+  repeated ContactState contacts = 7;
+  TaskMetrics task_metrics = 8;
+}
+
+message TaskEventStreamRequest {
+  string client_id = 1;
+  string trial_id = 2;
+}
+
+message TaskEvent {
+  string trial_id = 1;
+  uint64 sequence = 2;
+  double sim_time = 3;
+  int64 timestamp_utc_ms = 4;
+  string event_type = 5;
+  string reason = 6;
+  string actor_id = 7;
+  string target_object_id = 8;
+  string payload_json = 9;
+}
+
+service ResearchSimulationService {
+  rpc LoadTask(LoadTaskRequest) returns (LoadTaskResponse) {}
+  rpc ResetTrial(ResetTrialRequest) returns (ResetTrialResponse) {}
+  rpc StartTrial(StartTrialRequest) returns (StartTrialResponse) {}
+  rpc StopTrial(StopTrialRequest) returns (StopTrialResponse) {}
+  rpc StreamSimulationState(StateStreamRequest) returns (stream SimulationStateFrame) {}
+  rpc StreamTaskEvents(TaskEventStreamRequest) returns (stream TaskEvent) {}
+}

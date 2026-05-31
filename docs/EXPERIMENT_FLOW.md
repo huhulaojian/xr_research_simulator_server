@@ -1,0 +1,406 @@
+# Experiment Architecture and Call Flow
+
+## Purpose
+
+This document defines the target experiment orchestration flow for the XR research system.
+
+The current design treats one Research Trial as one complete teleoperation lifecycle on the TeleopServer:
+
+```text
+StartTeleop -> SyncRobot / command streaming -> StopTeleop
+```
+
+An Experiment Session contains multiple Research Trials. Therefore, TeleopServer must not be started once for the whole session and stopped only at the end. It should be started and stopped once per trial by the Unity client.
+
+## System Roles
+
+### Unity Client
+
+Unity is the orchestration client. It owns the experiment UI, subject/session/trial queue, and trial state transitions.
+
+Unity calls:
+
+- `TeleopService` on TeleopServer for teleoperation.
+- `ResearchTelemetryService` on ResearchTelemetryServer for trial metadata, eye tracking, and interaction events.
+- `ResearchSimulationService` on SimulatorServer for server-side simulation.
+
+### TeleopServer
+
+TeleopServer owns teleoperation execution. It does not need to know the Research Trial ID.
+
+For research mode, the Unity client maps each Research Trial to one TeleopServer lifecycle:
+
+```text
+StartTeleop
+SyncRobot
+StopTeleop
+```
+
+TeleopServer acts as a ROS2 service client and calls the simulator teleoperation switch service before publishing teleoperation command data:
+
+- `/switch_teleoperation` as `std_srvs/srv/SetBool`
+- `{data: true}` starts teleoperation.
+- `{data: false}` stops teleoperation.
+
+TeleopServer may publish ROS2 topics for simulator control and passive recording:
+
+- `/joint_data` as `sensor_msgs/JointState`
+- `/orig_command` as `geometry_msgs/PoseArray`
+
+`/joint_data` is consumed by SimulatorServer to drive the simulated robot. These publishers must be fire-and-forget and must not depend on ResearchTelemetryServer being online.
+
+### ResearchTelemetryServer
+
+ResearchTelemetryServer is a passive recorder and trial data registry.
+
+It receives Unity gRPC calls:
+
+- `RegisterTrialContext`
+- `SendEyeSamples`
+- `SendInteractionEvent`
+- `EndTrial`
+
+It also subscribes to local ROS2 topics. It does not publish ROS2 topics.
+
+The first implementation allows only one global active trial. If ROS2 messages do not contain `trial_id`, ResearchTelemetryServer assigns them to the active trial opened by `RegisterTrialContext` and closed by `EndTrial`.
+
+### SimulatorServer
+
+SimulatorServer owns server-side task simulation.
+
+It receives Unity gRPC calls:
+
+- `LoadTask`
+- `ResetTrial`
+- `StartTrial`
+- `StopTrial`
+- `StreamSimulationState`
+- `StreamTaskEvents`
+
+After scene load, it publishes:
+
+- `/joint_states` as `sensor_msgs/JointState`
+
+After scene load, it exposes:
+
+- `/switch_teleoperation` as `std_srvs/srv/SetBool`
+
+During teleoperation, it subscribes to:
+
+- `/joint_data` as `sensor_msgs/JointState`
+
+It may optionally publish ROS2 observation topics:
+
+- `/research/sim/state`
+- `/research/sim/event`
+
+SimulatorServer must not depend on ResearchTelemetryServer being online. It can run with placeholder or reset state before `/joint_data` arrives, then apply incoming joint data once TeleopServer begins publishing.
+
+## High-Level Topology
+
+```text
+Unity Client
+  -> TeleopServer              gRPC :50051
+  -> ResearchTelemetryServer   gRPC :50061
+  -> SimulatorServer           gRPC :50062
+
+TeleopServer
+  -> ROS2 service call /switch_teleoperation on SimulatorServer
+  -> ROS2 publish /joint_data and /orig_command
+
+SimulatorServer
+  <- ROS2 service /switch_teleoperation
+  <- ROS2 subscribe /joint_data
+  -> ROS2 publish /joint_states
+  -> optional ROS2 publish simulator state/event topics
+
+ResearchTelemetryServer
+  <- ROS2 subscribe only
+```
+
+The servers do not call each other directly. Unity controls the high-level flow.
+
+## Experiment Session vs Trial
+
+### Experiment Session
+
+An Experiment Session is a Unity-level concept. It includes:
+
+- subject metadata
+- selected robot
+- selected control mode
+- randomized trial queue
+- multiple Research Trials
+
+The TeleopServer does not own the session.
+
+### Research Trial
+
+A Research Trial is one complete experimental attempt.
+
+It includes:
+
+- one `TrialContext`
+- one active telemetry recording window
+- one simulator trial lifecycle if SimulatorServer is enabled
+- one teleop lifecycle on TeleopServer
+
+The intended mapping is:
+
+```text
+Research Trial
+  = Telemetry RegisterTrialContext / EndTrial window
+  = TeleopServer StartTeleop / StopTeleop window
+  = SimulatorServer StartTrial / StopTrial window
+```
+
+## Target Call Flow
+
+### 1. Connect
+
+Unity discovers and connects to the services.
+
+```text
+Unity -> TeleopServer:
+  Create gRPC client
+  GetServerInfo
+
+Unity -> ResearchTelemetryServer:
+  Create gRPC client
+
+Unity -> SimulatorServer:
+  Create gRPC client
+  If unavailable, use Unity local visual sync fallback
+```
+
+No trial is active in this phase.
+
+### 2. Initialize Session
+
+Unity collects subject metadata, robot selection, and control mode.
+
+```text
+Unity:
+  ConfigureSession(subject_metadata, robot_id, control_mode)
+  InitializeSession(robot_type)
+  Generate randomized trial queue
+```
+
+No service call is required in this phase.
+
+### 3. Prepare Trial
+
+Unity prepares the next trial locally.
+
+```text
+Unity:
+  PrepareNextTrial(robot_type)
+  Load task prefab
+  Apply spatial condition
+  Bind task objective
+```
+
+If SimulatorServer is connected:
+
+```text
+Unity -> SimulatorServer:
+  LoadTask(robot_type, task_type)
+  ResetTrial(trial_context, random_seed)
+
+SimulatorServer -> Unity:
+  SceneConfig
+```
+
+Unity applies `SceneConfig` to robot config consumers and trackable objects.
+
+After scene load, SimulatorServer starts publishing `/joint_states` so TeleopServer, ResearchTelemetryServer, or other local ROS2 consumers can observe the simulated robot state.
+
+No TeleopServer `StartTeleop` call should happen in this phase.
+
+### 4. Ready / Launch UI
+
+Unity prepares input devices and moves the UI into a ready state.
+
+```text
+Unity:
+  teleopInputBus.Start(...)
+  Show trial-ready UI
+```
+
+This is not a TeleopServer lifecycle start. It is only local Unity preparation.
+
+### 5. Start Research Trial
+
+When the user starts the trial, Unity opens the trial recording window first.
+
+```text
+Unity -> ResearchTelemetryServer:
+  RegisterTrialContext(trial_context)
+```
+
+If registration succeeds, Unity starts teleoperation for this trial:
+
+```text
+Unity -> TeleopServer:
+  StartTeleop(robot_id, robot_type, control_method, client_id)
+
+TeleopServer -> Unity:
+  RobotConfig
+  video/audio info
+
+TeleopServer -> ROS2:
+  call /switch_teleoperation std_srvs/srv/SetBool "{data: true}"
+```
+
+Unity binds the returned `RobotConfig` if SimulatorServer is not active.
+
+Then Unity starts simulation runtime if available:
+
+```text
+Unity -> SimulatorServer:
+  StartTrial(trial_id)
+  StreamSimulationState(trial_id, target_rate_hz)
+```
+
+Finally Unity starts command streaming:
+
+```text
+Unity -> TeleopServer:
+  SyncRobot(stream RobotCommand) -> stream RobotState
+```
+
+At this point the trial is running.
+
+### 6. Trial Running
+
+Active data flows:
+
+```text
+Unity -> ResearchTelemetryServer:
+  SendEyeSamples(stream EyeSample)
+  SendInteractionEvent(InteractionEvent)
+
+Unity -> TeleopServer:
+  SyncRobot(stream RobotCommand) -> stream RobotState
+
+SimulatorServer -> Unity:
+  StreamSimulationState(stream SimulationStateFrame)
+
+TeleopServer -> ROS2:
+  /joint_data
+  /orig_command
+
+SimulatorServer <- ROS2:
+  /joint_data controls the simulated robot
+
+SimulatorServer -> ROS2:
+  /joint_states
+  /research/sim/state
+  /research/sim/event
+
+ResearchTelemetryServer <- ROS2:
+  Subscribe and write samples into the active trial
+```
+
+ResearchTelemetryServer must not block teleop or simulator loops.
+ROS2 samples received outside an active trial are ignored with logging.
+
+### 7. Complete / Fail / Abort Trial
+
+When the trial ends, Unity stops active runtime streams and then closes the telemetry window.
+
+Recommended order:
+
+```text
+Unity -> TeleopServer:
+  StopSyncRobot locally
+  StopTeleop
+
+TeleopServer -> ROS2:
+  call /switch_teleoperation std_srvs/srv/SetBool "{data: false}"
+
+Unity -> SimulatorServer:
+  StopStateStream locally
+  StopTrial(trial_id, reason)
+
+Unity -> ResearchTelemetryServer:
+  EndTrial(trial_id, result, note)
+```
+
+After `EndTrial`, ResearchTelemetryServer closes the active trial and writes summary/manifest files.
+
+Unity then prepares the next trial if the session is not finished.
+
+### 8. Session Finish / Disconnect
+
+When all trials are completed or the operator disconnects:
+
+```text
+Unity:
+  Stop any active SyncRobot stream
+  Stop any active Simulator state stream
+  StopTeleop if a teleop lifecycle is active
+  Close Teleop gRPC channel
+  Close Telemetry gRPC channel
+  Close Simulator gRPC channel
+```
+
+This is the only phase where the Teleop gRPC channel should be closed. Per-trial `StopTeleop` should stop the teleop lifecycle but should not destroy the reusable gRPC client.
+
+## Failure Handling
+
+### Telemetry Registration Fails
+
+If `RegisterTrialContext` fails:
+
+- do not call `StartTeleop`
+- do not call `StartTrial`
+- keep the trial in prepared or failed state
+
+### StartTeleop Fails
+
+If `StartTeleop` fails after telemetry registration:
+
+```text
+Unity -> ResearchTelemetryServer:
+  EndTrial(result="aborted", note="start_teleop_failed")
+```
+
+Do not start `SyncRobot`.
+
+### Simulator Start Fails
+
+If `StartTrial` fails:
+
+- stop/close simulator stream if any
+- fallback to Unity visual sync if appropriate
+- continue or abort according to experiment policy
+
+### Unity Disconnects Before EndTrial
+
+ResearchTelemetryServer should eventually mark the trial as `interrupted`.
+
+## Client Refactor Implications
+
+The current Unity client starts TeleopServer during Launch and stops it near session disconnect. That behavior should change.
+
+Target changes:
+
+1. `Launch` should not call `StartTeleop`.
+2. `Start` should call `RegisterTrialContext`, then `StartTeleop`, then `StartTrial`, then `SyncRobot`.
+3. Trial finish/abort should call `StopSyncRobot`, `StopTeleop`, `StopTrial`, then `EndTrial`.
+4. `XrTeleopConnection.StopTeleop()` should stop the teleop lifecycle without nulling the gRPC client.
+5. Closing the gRPC channel should be reserved for full disconnect/session shutdown.
+
+## Design Rule
+
+One Research Trial equals one TeleopServer teleop lifecycle.
+
+```text
+Experiment Session
+  Trial 1: StartTeleop -> SyncRobot -> StopTeleop
+  Trial 2: StartTeleop -> SyncRobot -> StopTeleop
+  Trial 3: StartTeleop -> SyncRobot -> StopTeleop
+```
+
+This keeps telemetry attribution, ROS2 passive recording, simulator state, and teleop command/state boundaries aligned.
