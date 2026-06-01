@@ -24,6 +24,8 @@ Unity calls:
 - `ResearchTelemetryService` on ResearchTelemetryServer for trial metadata, eye tracking, and interaction events.
 - `ResearchSimulationService` on SimulatorServer for server-side simulation.
 
+The gRPC APIs are client bindings for Unity orchestration. They should not contain simulator-specific business logic. Simulator behavior should live in runtime, ROS2, control, task, and physics modules first, then be exposed through gRPC when Unity needs to load, reset, start, stop, or stream state.
+
 ### TeleopServer
 
 TeleopServer owns teleoperation execution. It does not need to know the Research Trial ID.
@@ -47,7 +49,7 @@ TeleopServer may publish ROS2 topics for simulator control and passive recording
 - `/joint_data` as `sensor_msgs/JointState`
 - `/orig_command` as `geometry_msgs/PoseArray`
 
-`/joint_data` is consumed by SimulatorServer to drive the simulated robot. These publishers must be fire-and-forget and must not depend on ResearchTelemetryServer being online.
+`/joint_data` is joint-space position command data. SimulatorServer consumes it by writing actuator controls and letting the robot follow according to physical state. These publishers must be fire-and-forget and must not depend on ResearchTelemetryServer being online.
 
 ### ResearchTelemetryServer
 
@@ -77,9 +79,13 @@ It receives Unity gRPC calls:
 - `StreamSimulationState`
 - `StreamTaskEvents`
 
+These calls should map into simulator runtime methods. The gRPC service layer should not own ROS2 subscriptions, actuator policy, target filtering, task logic, or MuJoCo stepping decisions.
+
 After scene load, it publishes:
 
 - `/joint_states` as `sensor_msgs/JointState`
+
+The `/joint_states` publish rate is configured by `ros.joint_state_rate_hz`; the default is 50 Hz.
 
 After scene load, it exposes:
 
@@ -94,7 +100,36 @@ It may optionally publish ROS2 observation topics:
 - `/research/sim/state`
 - `/research/sim/event`
 
-SimulatorServer must not depend on ResearchTelemetryServer being online. It can run with placeholder or reset state before `/joint_data` arrives, then apply incoming joint data once TeleopServer begins publishing.
+SimulatorServer requires ROS2 for normal operation. If ROS2 is unavailable, startup should fail instead of silently entering a gRPC-only simulator mode.
+
+SimulatorServer must not depend on ResearchTelemetryServer being online. It can run with placeholder or reset state before `/joint_data` arrives, then apply incoming joint data once TeleopServer enables teleoperation and begins publishing.
+
+When `/switch_teleoperation` is set to `false`, SimulatorServer holds the last commanded target and continues physical simulation without accepting new `/joint_data`.
+
+Robot joint names must match TeleopServer's robot config, especially `control_joint_names` in `/home/robbie/projects/xr_teleop_server_lite/configs/c02_7dof_with_hands_controller.yaml`. Robot assets start as copies of TeleopServer's MuJoCo assets, then the simulator-owned copy adds position actuators because TeleopServer does not need actuator definitions.
+
+The first simulator task should be `empty`, a robot-only task that loads no task objects. It is used as a pure robot simulation mode and as the first integration target for ROS2 `/joint_data` to actuator control.
+
+The first control policy is position actuator control:
+
+```text
+/joint_data.position -> target_qpos
+target_qpos -> target jump filter
+target_qpos -> MuJoCo actuator controls
+physics step -> /joint_states and gRPC frames
+```
+
+The controller should enforce `control.max_target_jump` so a bad command frame cannot produce an unsafe discontinuity.
+
+The recommended thread model is:
+
+```text
+main asyncio/gRPC thread
+ROS2 executor thread
+shared command buffer protected by runtime synchronization
+```
+
+ROS2 callbacks update the latest accepted command and teleoperation state. They do not step MuJoCo physics directly.
 
 ## High-Level Topology
 
@@ -215,7 +250,11 @@ Unity applies `SceneConfig` to robot config consumers and trackable objects.
 
 After scene load, SimulatorServer starts publishing `/joint_states` so TeleopServer, ResearchTelemetryServer, or other local ROS2 consumers can observe the simulated robot state.
 
+The simulator may already accept ROS2 teleoperation switching and `/joint_data` after scene load, even before Unity calls `StartTrial`. Before `StartTrial`, those inputs drive the scene only; they are not marked as active trial data.
+
 No TeleopServer `StartTeleop` call should happen in this phase.
+
+If `task_type` is `empty`, SimulatorServer loads only the copied simulator robot asset. This mode is valid for pure robot simulation and does not require task objects.
 
 ### 4. Ready / Launch UI
 
@@ -291,10 +330,10 @@ TeleopServer -> ROS2:
   /orig_command
 
 SimulatorServer <- ROS2:
-  /joint_data controls the simulated robot
+  /joint_data position commands drive actuator control
 
 SimulatorServer -> ROS2:
-  /joint_states
+  /joint_states at configured rate, default 50 Hz
   /research/sim/state
   /research/sim/event
 

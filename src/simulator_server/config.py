@@ -30,9 +30,50 @@ class TelemetryConfig:
 
 
 @dataclass(frozen=True)
+class RosConfig:
+    enabled: bool
+    require_ros: bool
+    joint_data_topic: str
+    joint_states_topic: str
+    joint_state_rate_hz: float
+    teleoperation_switch_service: str
+    joint_command_mode: str
+    command_application: str
+    accept_joint_data_only_when_teleoperation_enabled: bool
+    on_disable: str
+
+
+@dataclass(frozen=True)
+class TeleopServerConfig:
+    root: Path
+    robot_config: Path
+    joint_names_source: str
+    require_joint_name_alignment: bool
+
+
+@dataclass(frozen=True)
+class RobotAssetConfig:
+    source: Path
+    upstream_reference: Path
+    actuator_mode: str
+
+
+@dataclass(frozen=True)
+class ControlConfig:
+    mode: str
+    max_target_jump: float
+    command_timeout_sec: float
+    require_actuators: bool
+
+
+@dataclass(frozen=True)
 class AppConfig:
     server: ServerConfig
     simulation: SimulationConfig
+    ros: RosConfig
+    teleop_server: TeleopServerConfig
+    robot_asset: RobotAssetConfig
+    control: ControlConfig
     telemetry: TelemetryConfig
     tasks: dict[str, Any]
 
@@ -44,12 +85,32 @@ def load_config(path: str | Path) -> AppConfig:
 
     server = data.get("server", {}) or {}
     simulation = data.get("simulation", {}) or {}
+    ros = data.get("ros", {}) or {}
+    control = data.get("control", {}) or {}
+    teleop_server = data.get("teleop_server", {}) or {}
+    robot_asset = data.get("robot_asset", {}) or {}
     telemetry = data.get("telemetry", {}) or {}
     tasks = data.get("tasks", {}) or {}
 
     asset_root = Path(simulation.get("asset_root", "assets"))
     if not asset_root.is_absolute():
         asset_root = (config_path.parent.parent / asset_root).resolve()
+
+    teleop_root = Path(teleop_server.get("root", "../xr_teleop_server_lite"))
+    if not teleop_root.is_absolute():
+        teleop_root = (config_path.parent.parent / teleop_root).resolve()
+
+    teleop_robot_config = Path(teleop_server.get("robot_config", ""))
+    if not teleop_robot_config.is_absolute():
+        teleop_robot_config = (teleop_root / teleop_robot_config).resolve()
+
+    robot_asset_source = Path(robot_asset.get("source", "assets/robots/robot.xml"))
+    if not robot_asset_source.is_absolute():
+        robot_asset_source = (config_path.parent.parent / robot_asset_source).resolve()
+
+    upstream_reference = Path(robot_asset.get("upstream_reference", ""))
+    if upstream_reference and not upstream_reference.is_absolute():
+        upstream_reference = (teleop_root / upstream_reference).resolve()
 
     return AppConfig(
         server=ServerConfig(
@@ -62,6 +123,42 @@ def load_config(path: str | Path) -> AppConfig:
             max_stream_rate_hz=float(simulation.get("max_stream_rate_hz", 120)),
             asset_root=asset_root,
             headless=bool(simulation.get("headless", True)),
+        ),
+        ros=RosConfig(
+            enabled=bool(ros.get("enabled", True)),
+            require_ros=bool(ros.get("require_ros", True)),
+            joint_data_topic=ros.get("joint_data_topic", "/joint_data"),
+            joint_states_topic=ros.get("joint_states_topic", "/joint_states"),
+            joint_state_rate_hz=float(ros.get("joint_state_rate_hz", 50)),
+            teleoperation_switch_service=ros.get(
+                "teleoperation_switch_service",
+                "/switch_teleoperation",
+            ),
+            joint_command_mode=ros.get("joint_command_mode", "position"),
+            command_application=ros.get("command_application", "actuator_control"),
+            accept_joint_data_only_when_teleoperation_enabled=bool(
+                ros.get("accept_joint_data_only_when_teleoperation_enabled", True)
+            ),
+            on_disable=ros.get("on_disable", "hold_last_target"),
+        ),
+        teleop_server=TeleopServerConfig(
+            root=teleop_root,
+            robot_config=teleop_robot_config,
+            joint_names_source=teleop_server.get("joint_names_source", "control_joint_names"),
+            require_joint_name_alignment=bool(
+                teleop_server.get("require_joint_name_alignment", True)
+            ),
+        ),
+        robot_asset=RobotAssetConfig(
+            source=robot_asset_source,
+            upstream_reference=upstream_reference,
+            actuator_mode=robot_asset.get("actuator_mode", "position"),
+        ),
+        control=ControlConfig(
+            mode=control.get("mode", "position"),
+            max_target_jump=float(control.get("max_target_jump", 0.25)),
+            command_timeout_sec=float(control.get("command_timeout_sec", 0.25)),
+            require_actuators=bool(control.get("require_actuators", True)),
         ),
         telemetry=TelemetryConfig(
             enabled=bool(telemetry.get("enabled", False)),

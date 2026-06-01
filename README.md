@@ -2,7 +2,7 @@
 
 Independent server-side simulator for XR teleoperation research, built around `dm_control` and MuJoCo.
 
-This project implements Unity's `ResearchSimulationService` protocol. It is intentionally separate from the existing teleoperation server and the telemetry server. Its job is to own server-side task simulation and stream simulation state to Unity. Optional research logging data can be exposed as ROS2 topics for passive subscription by the telemetry server.
+This project is a simulator first, with Unity service bindings layered on top. It is intentionally separate from the existing teleoperation server and the telemetry server. Its job is to own server-side task simulation, follow ROS2 joint-space position commands from TeleopServer, and stream simulation state to Unity through `ResearchSimulationService`. Optional research logging data can be exposed as ROS2 topics for passive subscription by the telemetry server.
 
 ## Responsibilities
 
@@ -12,6 +12,9 @@ This project implements Unity's `ResearchSimulationService` protocol. It is inte
 - Stream robot joint state, object poses, contacts, and task metrics through `StreamSimulationState`.
 - Stream task-level events through `StreamTaskEvents`.
 - Host task adapters implemented on top of `dm_control`.
+- Subscribe to TeleopServer `/joint_data` position commands and apply them through actuator control.
+- Publish `/joint_states` after scene load at the configured rate.
+- Provide an `empty` robot-only task for pure robot simulation.
 - Keep robot/task simulation independent from the teleop server.
 - Optionally publish simulator state or task events as ROS2 topics for passive recording.
 
@@ -34,20 +37,80 @@ Unity XR App
   -> xr_research_simulator_server       :50062  ResearchSimulationService
 
 xr_teleop_server_lite         -> ROS2 publish command/state/processing topics
+xr_teleop_server_lite         -> ROS2 call /switch_teleoperation on simulator
+xr_research_simulator_server  <- ROS2 subscribe /joint_data
+xr_research_simulator_server  -> ROS2 publish /joint_states
 xr_research_simulator_server  -> optional ROS2 publish sim state/event topics
 xr_research_telemetry_server  <- ROS2 subscribe only
 ```
 
 ## ROS2 Integration Principle
 
-Unity remains the orchestration client. It calls this simulator through gRPC to load, reset, start, stop, and stream simulation state. This simulator should not call the teleop server or telemetry server directly.
+Unity remains the orchestration client. It calls this simulator through gRPC to load, reset, start, stop, and stream simulation state. gRPC handlers are bindings for Unity, not the home for simulator behavior. Runtime, ROS2 control, task stepping, and physics logic should live below the gRPC service layer.
 
-The existing teleop server already uses ROS2 to control the real robot or simulation backend. This simulator can follow the same local-PC ROS2 convention for optional research observation:
+The existing teleop server already uses ROS2 to control the real robot or simulation backend. This simulator follows the same local-PC ROS2 convention:
+
+- Expose `/switch_teleoperation` as `std_srvs/srv/SetBool`.
+- Accept `/joint_data` as joint-space position commands only when teleoperation is enabled.
+- Write actuator controls so the simulated robot follows according to physical state.
+- Hold the last target and continue physical simulation when teleoperation is disabled.
+- Enforce `control.max_target_jump` to protect against sudden command discontinuities.
+- Publish `/joint_states` after scene load. The default publish rate is 50 Hz and is configured by `ros.joint_state_rate_hz`.
+- Require ROS2 for normal startup. If ROS2 is unavailable, startup should fail.
 
 - Publish `/research/sim/state` when simulator state should be recorded outside the gRPC stream.
 - Publish `/research/sim/event` for task success, failure, contact milestones, reset metadata, or other discrete task events.
 
 These topics are optional and best treated as fire-and-forget data taps. The simulator must continue running even when no ROS2 subscriber is present. The telemetry server is the passive subscriber and owns attribution to the active trial.
+
+## Robot Asset Alignment
+
+Robot assets and joint names should stay aligned with TeleopServer, but the simulator owns its local asset copy because it needs actuator definitions that TeleopServer does not use.
+
+Simulator-owned robot asset:
+
+```text
+assets/robots/CASBOT02_7dof_with_Brainco/CASBOT02_ENCOS_7dof_shell_20251015.xml
+```
+
+Upstream TeleopServer reference:
+
+```text
+TeleopServer root:
+  /home/robbie/projects/xr_teleop_server_lite
+
+Default robot config:
+  configs/c02_7dof_with_hands_controller.yaml
+
+Default MuJoCo model:
+  assets/mujoco/CASBOT02_7dof_with_Brainco/CASBOT02_ENCOS_7dof_shell_20251015.xml
+```
+
+SimulatorServer should use TeleopServer's `control_joint_names` ordering for `/joint_data`, `/joint_states`, and `SceneConfig.robot_config.joint_names`. A mismatch should be treated as a configuration error.
+
+The `empty` task loads only the simulator-owned robot asset. It should be used first to validate ROS2 `/joint_data` to MuJoCo actuator control before adding object tasks such as `pick_place`.
+
+## Internal Architecture
+
+Keep simulator behavior below the gRPC layer:
+
+```text
+services.py    Unity gRPC binding and protobuf conversion
+runtime/       load/reset/start/stop/step and state extraction
+ros/           ROS2 service, subscribers, and publishers
+control/       joint position command buffer and actuator policy
+tasks/         task registry and task-specific scene logic
+```
+
+The intended thread model is:
+
+```text
+main asyncio/gRPC thread
+ROS2 executor thread
+shared command buffer protected by runtime synchronization
+```
+
+ROS2 callbacks update command state only. MuJoCo stepping stays in the simulation runtime.
 
 ## Data Flow
 
@@ -73,6 +136,8 @@ conda activate ik_env
 source /opt/ros/humble/setup.bash
 ```
 
+Run these commands in a bash shell. If the interactive shell is zsh, use `bash` first or run the command through `bash -lc`.
+
 If `conda activate` is not available in a non-interactive shell, initialize conda first with your local conda installation path, then activate `ik_env`.
 
 Install the Python package in editable mode:
@@ -87,6 +152,8 @@ Generate Python gRPC code from the protobuf definition:
 ./scripts/generate_proto.sh
 ```
 
+Generated files under `src/simulator_server/generated/` are committed to this repository so the service can be inspected and run without regenerating proto code first. Regenerate them whenever `protos/research_simulation.proto` changes.
+
 `dm_control` may require a working MuJoCo/OpenGL setup. For headless Linux operation, configure EGL or OSMesa according to the deployment machine.
 
 ## Compile and Check
@@ -97,7 +164,7 @@ Use the same environment setup before checks:
 conda activate ik_env
 source /opt/ros/humble/setup.bash
 python -m py_compile src/simulator_server/*.py src/simulator_server/runtime/*.py
-pytest
+python -m pytest
 ```
 
 ## Run

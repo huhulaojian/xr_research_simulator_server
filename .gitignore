@@ -22,9 +22,6 @@ env/
 .env
 .env.*
 
-# Generated protobuf/gRPC Python files
-src/simulator_server/generated/
-
 # ROS2/colcon workspace artifacts
 build/
 install/
