@@ -4,19 +4,24 @@ server:
 
 simulation:
   timestep: 0.005
+  physics_rate_hz: 200
   default_stream_rate_hz: 60
   max_stream_rate_hz: 120
   asset_root: "assets"
   headless: true
+  fixed_step_loop: true
 
 ros:
   enabled: true
   require_ros: true
+  start_node_on_server_start: true
   joint_data_topic: "/joint_data"
   joint_states_topic: "/joint_states"
   joint_state_rate_hz: 50
+  joint_states_publish_joints: "control"
   teleoperation_switch_service: "/switch_teleoperation"
   joint_command_mode: "position"
+  joint_data_requires_names: true
   command_application: "actuator_control"
   accept_joint_data_only_when_teleoperation_enabled: true
   on_disable: "hold_last_target"
@@ -25,7 +30,11 @@ control:
   mode: "position"
   max_target_jump: 0.25
   command_timeout_sec: 0.25
+  timeout_behavior: "hold_last_target"
   require_actuators: true
+  actuator_joints: "control"
+  uncontrolled_joint_behavior: "weak_hold"
+  fixed_base: true
 
 teleop_server:
   root: "/home/robbie/projects/xr_teleop_server_lite"
@@ -42,8 +51,9 @@ tasks:
   registry:
     empty:
       scene_id: "empty_robot_dm_control"
-      mjcf_path: "assets/robots/CASBOT02_7dof_with_Brainco/CASBOT02_ENCOS_7dof_shell_20251015.xml"
+      mjcf_path: "assets/tasks/empty/scene.xml"
       robot_only: true
+      fixed_base: true
     pick_place:
       scene_id: "pick_place_dm_control"
       mjcf_path: "assets/tasks/pick_place/scene.xml"

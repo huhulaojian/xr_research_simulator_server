@@ -78,7 +78,7 @@
     <body name="base_link">
 
       <inertial pos="0.000723 4.364e-05 0.059255" quat="0.707763 0.706449 -0.00023891 0.00111336" mass="4.7364" diaginertia="0.014859 0.012669 0.010209"/>
-      <joint name="base_link_free_joint" type="free"/>
+      <!-- Fixed base for simulator-server robot-only/task simulation. -->
       <geom type="mesh" contype="0" conaffinity="0" group="1" density="0" rgba="0.79216 0.81961 0.93333 1" mesh="base_link"/>
       <geom type="mesh" rgba="0.79216 0.81961 0.93333 1" mesh="base_link"/>
       <body name="left_leg_pelvic_pitch_link" pos="0 0.061 0.0575">

@@ -53,8 +53,8 @@ The protocol is copied from Unity's `Assets/Scripts/XrTeleopServer/research_simu
 
 - `LoadTask`: creates or loads a task scene for `robot_type + task_type`.
 - `ResetTrial`: resets the scene using `TrialContext` and random seed.
-- `StartTrial`: starts simulation for a trial ID.
-- `StopTrial`: stops simulation for a trial ID.
+- `StartTrial`: marks a trial ID as active for attribution and Unity lifecycle.
+- `StopTrial`: clears active trial attribution for a trial ID.
 - `StreamSimulationState`: streams robot joints, object poses, contacts, and task metrics.
 - `StreamTaskEvents`: streams task-level discrete events.
 
@@ -68,6 +68,10 @@ The implementation is split into:
 - ROS2 bridge: `/switch_teleoperation`, `/joint_data`, and `/joint_states` integration.
 - joint position controller: target buffering, target jump limiting, and actuator control.
 - task registry: maps task types such as `pick_place`, `push_t`, and `insert_block` to MJCF assets.
+- fixed-rate physics loop: keeps simulation running independently of Unity gRPC streams.
+- `SimulationEngine`: the single owner of the fixed-rate simulation loop and active runtime.
+- `CommandBuffer`: an independent control-layer object that validates and stores the latest accepted joint command.
+- `TaskAdapter`: task-specific scene/reset/metric/event logic with step hooks.
 
 The first implementation supports placeholder scene configs when MJCF files are not present, so protocol integration can be tested before final assets are ready.
 
@@ -77,8 +81,11 @@ Simulator-specific logic should not live in the gRPC service layer. The expected
 services.py
   Unity gRPC binding and protobuf conversion only
 
+core/
+  SimulationEngine, latest state snapshot, trial attribution, event queue
+
 runtime/
-  simulation lifecycle, stepping, state extraction
+  backend-specific load/reset/single-step/state extraction
 
 ros/
   ROS2 node, topic subscribers/publishers, service handlers
@@ -86,11 +93,20 @@ ros/
 control/
   joint position command buffer and actuator control policy
 
+robots/
+  TeleopServer config loading, joint ordering, asset/actuator validation
+
 tasks/
-  task registry and task-specific scene/object/metric logic
+  TaskAdapter base class, task registry, task-specific scene/object/metric logic
 ```
 
-ROS2 callbacks should not step MuJoCo physics directly. They should update a command buffer. The simulation runtime consumes the latest accepted target during physics stepping.
+`SimulationEngine` is the only loop owner. It owns the fixed-rate physics loop, active runtime, active task adapter, latest state snapshot, active trial attribution, and task event queue. `DmControlRuntime` should not create service threads or own the fixed loop; it should load/reset/step/extract state when called by the engine.
+
+`CommandBuffer` is independent from both ROS2 and MuJoCo. ROS2 writes named `/joint_data` commands into it, the buffer validates names/lengths/jumps/staleness, and the engine reads the latest accepted target during stepping.
+
+`TaskAdapter` should expose step hooks, at minimum `before_step` and `after_step`, so task-specific reset randomization, metrics, success/failure checks, and event emission do not leak into runtime or gRPC code.
+
+The simulator should run its own fixed-rate physics loop. `StartTrial` and `StopTrial` control trial attribution and Unity-facing trial lifecycle, not whether physics exists or steps. gRPC state streaming should read the latest simulation frame rather than being the only driver of simulation stepping.
 
 ## ROS2 Control and Observation Model
 
@@ -110,17 +126,23 @@ After a simulator scene has been loaded, this simulator subscribes to:
 
 The `/joint_data` topic is published by TeleopServer as joint-space position control commands. SimulatorServer accepts those commands only when teleoperation is enabled through `/switch_teleoperation`. It should write actuator controls and let the simulated robot follow according to its physical state, rather than directly overwriting joint state.
 
+`/joint_data` messages must include `name`. SimulatorServer indexes command positions by joint name and validates them against TeleopServer's `control_joint_names`. Missing names, unknown joints, duplicate names, or mismatched position length should cause the command frame to be rejected.
+
 When `/switch_teleoperation` receives `{data: false}`, the simulator keeps the last target pose and continues physical simulation without accepting new `/joint_data` commands.
 
 The initial controller mode is position control. `/joint_data.position` becomes the target joint vector. The controller writes MuJoCo actuator controls and requires robot MJCF actuators. Direct qpos overwrites are not part of the normal control path.
 
-The controller should enforce `control.max_target_jump` to reject or clamp sudden target jumps. This protects the simulation from a bad command frame or a joint ordering mismatch.
+The controller should enforce `control.max_target_jump` to reject or clamp sudden target jumps. This protects the simulation from a bad command frame or a joint ordering mismatch. If command input times out, the simulator holds the last accepted target and marks the command stream stale; it should not automatically return to home pose.
 
 After scene load, this simulator publishes:
 
 - `/joint_states`
 
 The `/joint_states` topic provides the current simulated robot joint state for TeleopServer, ResearchTelemetryServer, or other local ROS2 consumers. Its publish rate is configured by `ros.joint_state_rate_hz` and defaults to 50 Hz.
+
+`/joint_states` should publish only TeleopServer `control_joint_names`, in the same order. Full MuJoCo joint state can be added later on a separate debug topic if needed.
+
+The ROS2 node should start when SimulatorServer starts. The `/switch_teleoperation` service and `/joint_data` subscriber should exist before a scene is loaded so TeleopServer can discover the simulator early. `/joint_states` publishes valid robot state after a scene has been loaded.
 
 ROS2 is required for normal simulator operation. If ROS2 is unavailable, the simulator should fail during startup instead of silently falling back to gRPC-only mode.
 
@@ -141,7 +163,7 @@ Robot assets and control joint names must stay aligned with `xr_teleop_server_li
 
 The simulator keeps its own copy of robot assets inside this repository because TeleopServer robot assets do not define the actuator configuration needed by the simulator. TeleopServer does not care about MuJoCo actuators, so actuator edits should be made on the simulator-owned copy, not on TeleopServer's asset.
 
-The default simulator robot asset is:
+The default simulator robot asset is committed into this repository:
 
 - `assets/robots/CASBOT02_7dof_with_Brainco/CASBOT02_ENCOS_7dof_shell_20251015.xml`
 
@@ -153,6 +175,8 @@ The upstream reference is:
 
 SimulatorServer should use TeleopServer's `control_joint_names` ordering for `/joint_data`, `/joint_states`, and `SceneConfig.robot_config.joint_names`. A mismatch between simulator robot joints, simulator actuators, and TeleopServer config should be treated as a startup/configuration error, not silently remapped.
 
+The simulator-owned copy uses a fixed base for the first implementation. The original TeleopServer asset has a free base, but the `empty` task and first object tasks should not depend on humanoid balance. Non-control movable joints should get weak hold behavior so uncontrolled joints do not drift while the controlled joints follow `/joint_data`.
+
 ## Expected Task Structure
 
 ```text
@@ -163,7 +187,7 @@ assets/
       meshes/
   tasks/
     empty/
-      # robot-only task; may directly load the robot asset
+      scene.xml
     pick_place/
       scene.xml
     push_t/
@@ -181,7 +205,55 @@ Each task adapter should eventually define:
 - success/failure metrics.
 - task events.
 
-The `empty` task is a first-class task type for pure robot simulation. It loads only the robot asset and exposes the same ROS2 control/observation behavior without task objects. This is the preferred first integration target for validating TeleopServer `/joint_data` to SimulatorServer actuator control.
+The `empty` task is a first-class task type for pure robot simulation. It loads only the fixed-base robot asset through `assets/tasks/empty/scene.xml` and exposes the same ROS2 control/observation behavior without task objects. This is the preferred first integration target for validating TeleopServer `/joint_data` to SimulatorServer actuator control.
+
+## Task Evaluation
+
+Task success/failure detection belongs to `TaskAdapter`, not to gRPC services, ROS2 bridge code, or generic MuJoCo runtime code.
+
+Each task adapter should maintain a task state:
+
+```text
+not_started
+running
+success
+failure
+aborted
+timeout
+```
+
+The simulation engine calls task hooks during the fixed-rate loop:
+
+```text
+TaskAdapter.before_step(context)
+runtime.step(...)
+TaskAdapter.after_step(snapshot)
+TaskAdapter.evaluate(snapshot)
+```
+
+Task evaluation should update the latest snapshot task metrics:
+
+- `task_state`
+- `task_payload`
+- success score or progress value
+- distance/error to target when relevant
+- elapsed task time
+- failure reason when relevant
+
+Task state transitions should emit discrete task events into the `SimulationEngine` event queue. `StreamTaskEvents` and optional ROS2 `/research/sim/event` publishing should consume from this queue instead of generating events inside the gRPC service layer.
+
+Example event types:
+
+- `task_started`
+- `task_success`
+- `task_failure`
+- `task_timeout`
+- `metric_threshold`
+- `contact_milestone`
+
+Task success/failure does not directly stop physics, call `StopTrial`, stop teleoperation, or close telemetry. It only updates task state and emits events. Unity remains responsible for trial transitions after receiving task state frames or task events.
+
+The `empty` task normally stays `running` while simulation is active and does not automatically emit success/failure. Object tasks define their own criteria, such as object-in-goal stability for `pick_place`, pose tolerance for `push_t`, or insertion depth and alignment for `insert_block`.
 
 ## Data Ownership
 

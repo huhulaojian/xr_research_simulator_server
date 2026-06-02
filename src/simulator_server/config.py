@@ -17,10 +17,12 @@ class ServerConfig:
 @dataclass(frozen=True)
 class SimulationConfig:
     timestep: float
+    physics_rate_hz: float
     default_stream_rate_hz: float
     max_stream_rate_hz: float
     asset_root: Path
     headless: bool
+    fixed_step_loop: bool
 
 
 @dataclass(frozen=True)
@@ -33,11 +35,14 @@ class TelemetryConfig:
 class RosConfig:
     enabled: bool
     require_ros: bool
+    start_node_on_server_start: bool
     joint_data_topic: str
     joint_states_topic: str
     joint_state_rate_hz: float
+    joint_states_publish_joints: str
     teleoperation_switch_service: str
     joint_command_mode: str
+    joint_data_requires_names: bool
     command_application: str
     accept_joint_data_only_when_teleoperation_enabled: bool
     on_disable: str
@@ -63,7 +68,11 @@ class ControlConfig:
     mode: str
     max_target_jump: float
     command_timeout_sec: float
+    timeout_behavior: str
     require_actuators: bool
+    actuator_joints: str
+    uncontrolled_joint_behavior: str
+    fixed_base: bool
 
 
 @dataclass(frozen=True)
@@ -119,22 +128,27 @@ def load_config(path: str | Path) -> AppConfig:
         ),
         simulation=SimulationConfig(
             timestep=float(simulation.get("timestep", 0.005)),
+            physics_rate_hz=float(simulation.get("physics_rate_hz", 200)),
             default_stream_rate_hz=float(simulation.get("default_stream_rate_hz", 60)),
             max_stream_rate_hz=float(simulation.get("max_stream_rate_hz", 120)),
             asset_root=asset_root,
             headless=bool(simulation.get("headless", True)),
+            fixed_step_loop=bool(simulation.get("fixed_step_loop", True)),
         ),
         ros=RosConfig(
             enabled=bool(ros.get("enabled", True)),
             require_ros=bool(ros.get("require_ros", True)),
+            start_node_on_server_start=bool(ros.get("start_node_on_server_start", True)),
             joint_data_topic=ros.get("joint_data_topic", "/joint_data"),
             joint_states_topic=ros.get("joint_states_topic", "/joint_states"),
             joint_state_rate_hz=float(ros.get("joint_state_rate_hz", 50)),
+            joint_states_publish_joints=ros.get("joint_states_publish_joints", "control"),
             teleoperation_switch_service=ros.get(
                 "teleoperation_switch_service",
                 "/switch_teleoperation",
             ),
             joint_command_mode=ros.get("joint_command_mode", "position"),
+            joint_data_requires_names=bool(ros.get("joint_data_requires_names", True)),
             command_application=ros.get("command_application", "actuator_control"),
             accept_joint_data_only_when_teleoperation_enabled=bool(
                 ros.get("accept_joint_data_only_when_teleoperation_enabled", True)
@@ -158,7 +172,11 @@ def load_config(path: str | Path) -> AppConfig:
             mode=control.get("mode", "position"),
             max_target_jump=float(control.get("max_target_jump", 0.25)),
             command_timeout_sec=float(control.get("command_timeout_sec", 0.25)),
+            timeout_behavior=control.get("timeout_behavior", "hold_last_target"),
             require_actuators=bool(control.get("require_actuators", True)),
+            actuator_joints=control.get("actuator_joints", "control"),
+            uncontrolled_joint_behavior=control.get("uncontrolled_joint_behavior", "weak_hold"),
+            fixed_base=bool(control.get("fixed_base", True)),
         ),
         telemetry=TelemetryConfig(
             enabled=bool(telemetry.get("enabled", False)),

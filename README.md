@@ -8,13 +8,14 @@ This project is a simulator first, with Unity service bindings layered on top. I
 
 - Load task scenes requested by Unity through `LoadTask`.
 - Reset trial-specific simulation state through `ResetTrial`.
-- Start and stop trial simulation through `StartTrial` and `StopTrial`.
+- Mark active trial attribution through `StartTrial` and `StopTrial`.
 - Stream robot joint state, object poses, contacts, and task metrics through `StreamSimulationState`.
 - Stream task-level events through `StreamTaskEvents`.
 - Host task adapters implemented on top of `dm_control`.
 - Subscribe to TeleopServer `/joint_data` position commands and apply them through actuator control.
 - Publish `/joint_states` after scene load at the configured rate.
 - Provide an `empty` robot-only task for pure robot simulation.
+- Run simulation from an internal fixed-rate physics loop rather than from gRPC streams.
 - Keep robot/task simulation independent from the teleop server.
 - Optionally publish simulator state or task events as ROS2 topics for passive recording.
 
@@ -51,11 +52,13 @@ Unity remains the orchestration client. It calls this simulator through gRPC to 
 The existing teleop server already uses ROS2 to control the real robot or simulation backend. This simulator follows the same local-PC ROS2 convention:
 
 - Expose `/switch_teleoperation` as `std_srvs/srv/SetBool`.
-- Accept `/joint_data` as joint-space position commands only when teleoperation is enabled.
+- Accept named `/joint_data` joint-space position commands only when teleoperation is enabled.
 - Write actuator controls so the simulated robot follows according to physical state.
 - Hold the last target and continue physical simulation when teleoperation is disabled.
+- Hold the last accepted target on command timeout.
 - Enforce `control.max_target_jump` to protect against sudden command discontinuities.
-- Publish `/joint_states` after scene load. The default publish rate is 50 Hz and is configured by `ros.joint_state_rate_hz`.
+- Publish `/joint_states` for TeleopServer control joints only after scene load. The default publish rate is 50 Hz and is configured by `ros.joint_state_rate_hz`.
+- Start the ROS2 node when SimulatorServer starts so `/switch_teleoperation` can be discovered before scene load.
 - Require ROS2 for normal startup. If ROS2 is unavailable, startup should fail.
 
 - Publish `/research/sim/state` when simulator state should be recorded outside the gRPC stream.
@@ -88,7 +91,9 @@ Default MuJoCo model:
 
 SimulatorServer should use TeleopServer's `control_joint_names` ordering for `/joint_data`, `/joint_states`, and `SceneConfig.robot_config.joint_names`. A mismatch should be treated as a configuration error.
 
-The `empty` task loads only the simulator-owned robot asset. It should be used first to validate ROS2 `/joint_data` to MuJoCo actuator control before adding object tasks such as `pick_place`.
+The simulator-owned robot copy uses a fixed base for the first implementation. Position actuators should be added for `control_joint_names`; other movable joints should use weak hold behavior.
+
+The `empty` task loads `assets/tasks/empty/scene.xml`, a robot-only fixed-base scene. It should be used first to validate ROS2 `/joint_data` to MuJoCo actuator control before adding object tasks such as `pick_place`.
 
 ## Internal Architecture
 
@@ -96,10 +101,12 @@ Keep simulator behavior below the gRPC layer:
 
 ```text
 services.py    Unity gRPC binding and protobuf conversion
-runtime/       load/reset/start/stop/step and state extraction
+core/          SimulationEngine loop, snapshots, trial attribution, events
+runtime/       backend load/reset/single-step/state extraction
 ros/           ROS2 service, subscribers, and publishers
-control/       joint position command buffer and actuator policy
-tasks/         task registry and task-specific scene logic
+control/       independent CommandBuffer and actuator policy
+robots/        Teleop config, joint ordering, asset/actuator validation
+tasks/         TaskAdapter registry, step hooks, task-specific scene logic
 ```
 
 The intended thread model is:
@@ -110,7 +117,11 @@ ROS2 executor thread
 shared command buffer protected by runtime synchronization
 ```
 
-ROS2 callbacks update command state only. MuJoCo stepping stays in the simulation runtime.
+`SimulationEngine` is the only owner of the fixed-rate loop. ROS2 callbacks update `CommandBuffer` state only. MuJoCo stepping is requested by the engine through the runtime. `StartTrial` and `StopTrial` mark trial attribution; they do not start or stop the physics loop.
+
+Task-specific behavior should live in `TaskAdapter` implementations with `before_step` and `after_step` hooks for reset rules, metrics, success/failure checks, and event emission.
+
+Task adapters own success/failure evaluation. They update `task_state` and `task_payload` in the latest snapshot and emit task events into the engine queue. Unity decides whether a success/failure event should end the trial; the simulator does not automatically stop physics, teleoperation, or telemetry.
 
 ## Data Flow
 

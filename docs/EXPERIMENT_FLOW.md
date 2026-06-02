@@ -81,6 +81,8 @@ It receives Unity gRPC calls:
 
 These calls should map into simulator runtime methods. The gRPC service layer should not own ROS2 subscriptions, actuator policy, target filtering, task logic, or MuJoCo stepping decisions.
 
+SimulatorServer runs its own fixed-rate physics loop. `SimulationEngine` is the single owner of that loop, the active runtime, the active task adapter, latest state snapshot, active trial attribution, and task event queue. `StartTrial` and `StopTrial` mark trial attribution and Unity lifecycle state; they do not start or stop physics stepping. gRPC state streams read the latest simulation frame.
+
 After scene load, it publishes:
 
 - `/joint_states` as `sensor_msgs/JointState`
@@ -95,6 +97,8 @@ During teleoperation, it subscribes to:
 
 - `/joint_data` as `sensor_msgs/JointState`
 
+`/joint_data` must include joint names. SimulatorServer indexes positions by name and validates the command against TeleopServer `control_joint_names`.
+
 It may optionally publish ROS2 observation topics:
 
 - `/research/sim/state`
@@ -106,20 +110,46 @@ SimulatorServer must not depend on ResearchTelemetryServer being online. It can 
 
 When `/switch_teleoperation` is set to `false`, SimulatorServer holds the last commanded target and continues physical simulation without accepting new `/joint_data`.
 
-Robot joint names must match TeleopServer's robot config, especially `control_joint_names` in `/home/robbie/projects/xr_teleop_server_lite/configs/c02_7dof_with_hands_controller.yaml`. Robot assets start as copies of TeleopServer's MuJoCo assets, then the simulator-owned copy adds position actuators because TeleopServer does not need actuator definitions.
+If `/joint_data` times out, SimulatorServer holds the last accepted target and marks the command stream stale. It should not automatically return the robot to home pose.
 
-The first simulator task should be `empty`, a robot-only task that loads no task objects. It is used as a pure robot simulation mode and as the first integration target for ROS2 `/joint_data` to actuator control.
+`/joint_states` publishes only TeleopServer control joints, in `control_joint_names` order.
+
+Robot joint names must match TeleopServer's robot config, especially `control_joint_names` in `/home/robbie/projects/xr_teleop_server_lite/configs/c02_7dof_with_hands_controller.yaml`. Robot assets start as copies of TeleopServer's MuJoCo assets, then the simulator-owned copy adds position actuators because TeleopServer does not need actuator definitions. These assets are committed into this repository.
+
+The first simulator task should be `empty`, a robot-only task that loads no task objects. It uses a fixed-base robot scene and is the first integration target for ROS2 `/joint_data` to actuator control.
+
+Task-specific behavior should be implemented through `TaskAdapter` objects. A task adapter owns scene selection, reset randomization, object metadata, task metrics, task events, and step hooks such as `before_step` and `after_step`. `empty` is the minimal adapter and should still follow this shape.
+
+Task success/failure evaluation is part of `TaskAdapter`. During each simulation loop, the engine calls task hooks around the runtime step and lets the adapter update `task_state`, `task_payload`, and task events. Standard task states are:
+
+```text
+not_started
+running
+success
+failure
+aborted
+timeout
+```
+
+Success/failure transitions emit events into the `SimulationEngine` event queue, such as `task_success`, `task_failure`, or `task_timeout`. `StreamTaskEvents` and optional ROS2 `/research/sim/event` consume from that queue.
+
+Task success/failure does not automatically stop physics, call `StopTrial`, stop teleoperation, or close telemetry. Unity receives the event/state update and remains responsible for trial transitions.
 
 The first control policy is position actuator control:
 
 ```text
 /joint_data.position -> target_qpos
+joint names -> control_joint_names indexing
 target_qpos -> target jump filter
 target_qpos -> MuJoCo actuator controls
 physics step -> /joint_states and gRPC frames
 ```
 
 The controller should enforce `control.max_target_jump` so a bad command frame cannot produce an unsafe discontinuity.
+
+Actuators should be added for TeleopServer `control_joint_names`. Movable joints outside that control set should use weak hold behavior so they do not drift during fixed-base robot simulation.
+
+`CommandBuffer` should be a separate control-layer object. ROS2 callbacks submit named joint commands to it; the buffer validates names, lengths, duplicates, target jumps, timeout/staleness, and stores the latest accepted target. The simulation engine reads from the command buffer during each physics step.
 
 The recommended thread model is:
 
@@ -130,6 +160,8 @@ shared command buffer protected by runtime synchronization
 ```
 
 ROS2 callbacks update the latest accepted command and teleoperation state. They do not step MuJoCo physics directly.
+
+The ROS2 node starts at SimulatorServer startup. `/switch_teleoperation` and `/joint_data` exist before scene load; `/joint_states` publishes valid robot state after scene load.
 
 ## High-Level Topology
 
@@ -145,8 +177,8 @@ TeleopServer
 
 SimulatorServer
   <- ROS2 service /switch_teleoperation
-  <- ROS2 subscribe /joint_data
-  -> ROS2 publish /joint_states
+  <- ROS2 subscribe /joint_data with named position commands
+  -> ROS2 publish /joint_states for control joints only
   -> optional ROS2 publish simulator state/event topics
 
 ResearchTelemetryServer
@@ -254,7 +286,7 @@ The simulator may already accept ROS2 teleoperation switching and `/joint_data` 
 
 No TeleopServer `StartTeleop` call should happen in this phase.
 
-If `task_type` is `empty`, SimulatorServer loads only the copied simulator robot asset. This mode is valid for pure robot simulation and does not require task objects.
+If `task_type` is `empty`, SimulatorServer loads `assets/tasks/empty/scene.xml`, which contains only the fixed-base simulator robot. This mode is valid for pure robot simulation and does not require task objects.
 
 ### 4. Ready / Launch UI
 
@@ -301,6 +333,8 @@ Unity -> SimulatorServer:
   StreamSimulationState(trial_id, target_rate_hz)
 ```
 
+`StartTrial` does not begin physics stepping. The simulator physics loop should already be running after scene load; `StartTrial` only marks frames as belonging to the active trial.
+
 Finally Unity starts command streaming:
 
 ```text
@@ -324,16 +358,17 @@ Unity -> TeleopServer:
 
 SimulatorServer -> Unity:
   StreamSimulationState(stream SimulationStateFrame)
+  StreamTaskEvents(stream TaskEvent)
 
 TeleopServer -> ROS2:
   /joint_data
   /orig_command
 
 SimulatorServer <- ROS2:
-  /joint_data position commands drive actuator control
+  /joint_data named position commands drive actuator control
 
 SimulatorServer -> ROS2:
-  /joint_states at configured rate, default 50 Hz
+  /joint_states for control joints at configured rate, default 50 Hz
   /research/sim/state
   /research/sim/event
 

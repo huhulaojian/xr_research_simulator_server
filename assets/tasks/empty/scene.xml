@@ -1,0 +1,3 @@
+<mujoco model="empty_robot_scene">
+  <include file="../../robots/CASBOT02_7dof_with_Brainco/CASBOT02_ENCOS_7dof_shell_20251015.xml"/>
+</mujoco>
