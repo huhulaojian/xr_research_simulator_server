@@ -7,6 +7,7 @@ from google.protobuf.json_format import MessageToDict
 from google.protobuf.message import Message
 
 from simulator_server.generated import research_simulation_pb2 as pb
+from simulator_server.core.events import SimulationEvent
 from simulator_server.runtime.base import (
     ContactState,
     ObjectConfigState,
@@ -126,4 +127,18 @@ def contact_to_pb(contact: ContactState) -> pb.ContactState:
             z=contact.normal[2],
         ),
         normal_force=contact.normal_force,
+    )
+
+
+def event_to_pb(event: SimulationEvent) -> pb.TaskEvent:
+    return pb.TaskEvent(
+        trial_id=event.trial_id,
+        sequence=event.sequence,
+        sim_time=event.sim_time,
+        timestamp_utc_ms=event.timestamp_utc_ms,
+        event_type=event.event_type,
+        reason=event.reason,
+        actor_id=event.actor_id,
+        target_object_id=event.target_object_id,
+        payload_json=json.dumps(event.payload, ensure_ascii=True, sort_keys=True),
     )

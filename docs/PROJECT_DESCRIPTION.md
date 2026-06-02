@@ -10,6 +10,9 @@ The XR Research Simulator Server is an independent server-side simulation servic
 
 The goal is to keep simulation, telemetry, and teleoperation as three separate projects with clear responsibilities.
 
+For implementation details and service contracts, see [Architecture](ARCHITECTURE.md).
+For task-specific success/failure rules, see [Research Task Specifications](TASKS.md).
+
 ## System Role
 
 This project sits beside two other services:
@@ -205,7 +208,7 @@ Each task adapter should eventually define:
 - success/failure metrics.
 - task events.
 
-The `empty` task is a first-class task type for pure robot simulation. It loads only the fixed-base robot asset through `assets/tasks/empty/scene.xml` and exposes the same ROS2 control/observation behavior without task objects. This is the preferred first integration target for validating TeleopServer `/joint_data` to SimulatorServer actuator control.
+The `empty` task is a first-class task type for pure robot simulation. The first implementation loads the fixed-base robot asset directly and exposes the same ROS2 control/observation behavior without task objects. `assets/tasks/empty/scene.xml` is present as the future task-scene composition point, but MuJoCo include/meshdir behavior must be validated before making it the active load path. This is the preferred first integration target for validating TeleopServer `/joint_data` to SimulatorServer actuator control.
 
 ## Task Evaluation
 
@@ -238,6 +241,7 @@ Task evaluation should update the latest snapshot task metrics:
 - success score or progress value
 - distance/error to target when relevant
 - elapsed task time
+- time limit and remaining countdown time when the task has a timeout
 - failure reason when relevant
 
 Task state transitions should emit discrete task events into the `SimulationEngine` event queue. `StreamTaskEvents` and optional ROS2 `/research/sim/event` publishing should consume from this queue instead of generating events inside the gRPC service layer.
@@ -254,6 +258,25 @@ Example event types:
 Task success/failure does not directly stop physics, call `StopTrial`, stop teleoperation, or close telemetry. It only updates task state and emits events. Unity remains responsible for trial transitions after receiving task state frames or task events.
 
 The `empty` task normally stays `running` while simulation is active and does not automatically emit success/failure. Object tasks define their own criteria, such as object-in-goal stability for `pick_place`, pose tolerance for `push_t`, or insertion depth and alignment for `insert_block`.
+
+When SimulatorServer is active, task timeout and countdown are owned by the server-side `TaskAdapter`. Unity should not run an independent timeout clock for simulator-backed trials; it should only display the remaining time reported by `SimulationStateFrame.task_metrics.payload_json`. The payload should include:
+
+```json
+{
+  "elapsed_seconds": 12.4,
+  "time_limit_seconds": 60.0,
+  "remaining_seconds": 47.6
+}
+```
+
+On timeout, the task adapter should set a terminal task state and emit a task event with:
+
+```text
+event_type = "task_timeout"
+reason = "<task_specific_timeout_reason>"
+```
+
+Unity receives this state/event and then performs the trial transition. If SimulatorServer is disabled, Unity's local task objective remains the fallback owner of timeout and countdown.
 
 ## Data Ownership
 

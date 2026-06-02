@@ -1,33 +1,37 @@
 from __future__ import annotations
 
 import asyncio
-import contextlib
 
 from simulator_server.config import AppConfig
+from simulator_server.core.engine import SimulationEngine
 from simulator_server.generated import research_simulation_pb2 as pb
 from simulator_server.generated import research_simulation_pb2_grpc
-from simulator_server.proto_convert import ack, frame_to_pb, message_to_dict, scene_config_to_pb
-from simulator_server.runtime.base import SimulationRuntime
+from simulator_server.proto_convert import (
+    ack,
+    event_to_pb,
+    frame_to_pb,
+    message_to_dict,
+    scene_config_to_pb,
+)
 
 
 class ResearchSimulationServicer(
     research_simulation_pb2_grpc.ResearchSimulationServiceServicer
 ):
-    def __init__(self, config: AppConfig, runtime: SimulationRuntime):
+    def __init__(self, config: AppConfig, engine: SimulationEngine):
         self.config = config
-        self.runtime = runtime
-        self._active_trials: set[str] = set()
+        self.engine = engine
 
     async def LoadTask(self, request, context):
         try:
-            scene = self.runtime.load_task(request.robot_type, request.task_type)
+            scene = await self.engine.load_task(request.robot_type, request.task_type)
             return pb.LoadTaskResponse(ack=ack(True, "loaded"), scene_config=scene_config_to_pb(scene))
         except Exception as exc:
             return pb.LoadTaskResponse(ack=ack(False, str(exc)))
 
     async def ResetTrial(self, request, context):
         try:
-            scene = self.runtime.reset_trial(
+            scene = await self.engine.reset_trial(
                 message_to_dict(request.trial_context),
                 request.random_seed,
             )
@@ -37,16 +41,14 @@ class ResearchSimulationServicer(
 
     async def StartTrial(self, request, context):
         try:
-            sim_time = self.runtime.start_trial(request.trial_id)
-            self._active_trials.add(request.trial_id)
+            sim_time = await self.engine.start_trial(request.trial_id)
             return pb.StartTrialResponse(ack=ack(True, "started"), sim_time=sim_time)
         except Exception as exc:
             return pb.StartTrialResponse(ack=ack(False, str(exc)), sim_time=0.0)
 
     async def StopTrial(self, request, context):
         try:
-            sim_time = self.runtime.stop_trial(request.trial_id, request.reason)
-            self._active_trials.discard(request.trial_id)
+            sim_time = await self.engine.stop_trial(request.trial_id, request.reason)
             return pb.StopTrialResponse(ack=ack(True, "stopped"), sim_time=sim_time)
         except Exception as exc:
             return pb.StopTrialResponse(ack=ack(False, str(exc)), sim_time=0.0)
@@ -56,14 +58,14 @@ class ResearchSimulationServicer(
         rate_hz = min(max(rate_hz, 1.0), self.config.simulation.max_stream_rate_hz)
         sleep_seconds = 1.0 / rate_hz
 
-        while request.trial_id in self._active_trials:
-            try:
-                yield frame_to_pb(self.runtime.step(request.trial_id))
-            except Exception:
-                raise
+        while await self.engine.is_trial_active(request.trial_id):
+            frame = await self.engine.get_latest_frame()
+            if frame is not None and frame.trial_id == request.trial_id:
+                yield frame_to_pb(frame)
             await asyncio.sleep(sleep_seconds)
 
     async def StreamTaskEvents(self, request, context):
-        while request.trial_id in self._active_trials:
-            with contextlib.suppress(asyncio.CancelledError):
-                await asyncio.sleep(0.1)
+        while await self.engine.is_trial_active(request.trial_id):
+            for event in await self.engine.drain_events(request.trial_id):
+                yield event_to_pb(event)
+            await asyncio.sleep(0.1)

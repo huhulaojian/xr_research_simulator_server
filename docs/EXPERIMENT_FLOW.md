@@ -4,6 +4,8 @@
 
 This document defines the target experiment orchestration flow for the XR research system.
 
+For implementation structure and service contracts, see [Architecture](ARCHITECTURE.md).
+
 The current design treats one Research Trial as one complete teleoperation lifecycle on the TeleopServer:
 
 ```text
@@ -286,7 +288,7 @@ The simulator may already accept ROS2 teleoperation switching and `/joint_data` 
 
 No TeleopServer `StartTeleop` call should happen in this phase.
 
-If `task_type` is `empty`, SimulatorServer loads `assets/tasks/empty/scene.xml`, which contains only the fixed-base simulator robot. This mode is valid for pure robot simulation and does not require task objects.
+If `task_type` is `empty`, SimulatorServer loads the fixed-base simulator robot asset directly in the first implementation. `assets/tasks/empty/scene.xml` remains the future task-scene composition point once MuJoCo include/meshdir behavior is validated. This mode is valid for pure robot simulation and does not require task objects.
 
 ### 4. Ready / Launch UI
 

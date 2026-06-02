@@ -51,7 +51,7 @@ tasks:
   registry:
     empty:
       scene_id: "empty_robot_dm_control"
-      mjcf_path: "assets/tasks/empty/scene.xml"
+      mjcf_path: "assets/robots/CASBOT02_7dof_with_Brainco/CASBOT02_ENCOS_7dof_shell_20251015.xml"
       robot_only: true
       fixed_base: true
     pick_place:

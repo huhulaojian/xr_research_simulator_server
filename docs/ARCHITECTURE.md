@@ -1,0 +1,327 @@
+# Architecture
+
+## Purpose
+
+This document records the implementation architecture and service contracts for
+XR Research Simulator Server. `PROJECT_DESCRIPTION.md` gives the project-level
+summary, and `EXPERIMENT_FLOW.md` gives the trial orchestration sequence. This
+file focuses on code structure, module boundaries, and interfaces with Unity,
+TeleopServer, TelemetryServer, and ROS2.
+
+## Design Principle
+
+SimulatorServer is a simulator first. gRPC is a Unity-facing binding layer, not
+the owner of simulator logic.
+
+The simulator core owns physics stepping, command application, state snapshots,
+task evaluation, and event emission. Client bindings consume or update that
+core through narrow interfaces.
+
+## Code Structure
+
+```text
+src/simulator_server/
+  main.py
+    Process entrypoint. Loads config, validates robot assets, constructs the
+    runtime, command buffer, simulation engine, ROS bridge, and gRPC service.
+
+  services.py
+    Unity gRPC binding only. Converts protobuf messages and calls
+    SimulationEngine methods.
+
+  proto_convert.py
+    Conversion between protobuf messages and internal dataclasses.
+
+  core/
+    engine.py
+      SimulationEngine. The only fixed-rate physics loop owner.
+    events.py
+      Simulator event dataclasses.
+
+  control/
+    command.py
+      Joint command and command snapshot dataclasses.
+    command_buffer.py
+      Named joint command validation, max target jump checks, timeout/stale
+      tracking, teleoperation enable state, and latest accepted target storage.
+
+  runtime/
+    base.py
+      Backend-independent scene/frame/runtime dataclasses and runtime interface.
+    dm_control_runtime.py
+      MuJoCo runtime implementation. Tries dm_control first and falls back to
+      native mujoco when the installed dm_control and mujoco packages are
+      incompatible.
+
+  ros/
+    bridge.py
+      ROS2 service/subscriber/publisher bridge.
+
+  robots/
+    teleop_config.py
+      Reads TeleopServer robot config and `control_joint_names`.
+    validation.py
+      Validates simulator-owned robot XML joints and actuators.
+
+  tasks/
+    base.py
+      TaskAdapter interface, task states, and task event dataclasses.
+    empty.py
+      Robot-only task adapter.
+    registry.py
+      Task adapter factory.
+```
+
+## Thread Model
+
+```text
+main asyncio/gRPC thread
+  -> gRPC server
+  -> SimulationEngine fixed-rate loop task
+
+ROS2 executor thread
+  -> /switch_teleoperation service callback
+  -> /joint_data subscriber callback
+  -> /joint_states publisher timer
+
+shared thread-safe state
+  -> CommandBuffer
+  -> SimulationEngine latest frame snapshot
+```
+
+ROS2 callbacks do not step physics. They update `CommandBuffer` or publish the
+latest engine snapshot. MuJoCo stepping is requested only by `SimulationEngine`.
+
+## SimulationEngine
+
+`SimulationEngine` is the only owner of:
+
+- the fixed-rate physics loop
+- active runtime
+- active task adapter
+- active trial ID attribution
+- latest simulation frame snapshot
+- task event queue
+
+`StartTrial` and `StopTrial` do not start or stop physics. They only set or clear
+active trial attribution. Physics runs after scene load and gRPC state streams
+read the latest frame.
+
+## CommandBuffer
+
+`CommandBuffer` is independent from ROS2 and MuJoCo. It owns command semantics:
+
+- `/joint_data` must include joint names.
+- command names are validated against TeleopServer `control_joint_names`.
+- duplicate, missing, unknown, or non-finite joint values are rejected.
+- large target jumps are rejected using `control.max_target_jump`.
+- command timeout marks the stream stale but holds the last accepted target.
+- commands are accepted only when teleoperation is enabled.
+
+The engine reads the latest accepted target and passes it to runtime actuator
+control during each physics step.
+
+## Runtime
+
+`DmControlRuntime` is backend-specific. It should not create service threads or
+own the fixed loop.
+
+Runtime responsibilities:
+
+- load MJCF task/robot scene
+- reset physics state
+- apply joint position targets to MuJoCo actuators
+- step physics once when called by the engine
+- extract robot joint state, object poses, contacts, and task-facing frame data
+
+The runtime first tries `dm_control.mujoco.Physics.from_xml_path`. With local
+`dm_control 1.0.41` and `mujoco 3.9.0`, dm_control can fail with a MuJoCo model
+field mismatch such as `flex_bandwidth`. In that case, runtime falls back to
+native `mujoco.MjModel/MjData` while keeping the same runtime interface.
+
+## TaskAdapter
+
+Task-specific behavior belongs in `TaskAdapter`, not in gRPC, ROS2, or generic
+runtime code.
+
+Task-specific success/failure rules are documented in [Research Task Specifications](TASKS.md).
+
+Task adapters own:
+
+- scene selection
+- reset randomization
+- object metadata
+- task metrics
+- success/failure/timeout evaluation
+- task event emission
+- `before_step` and `after_step` hooks
+
+Standard task states:
+
+```text
+not_started
+running
+success
+failure
+aborted
+timeout
+```
+
+The engine calls task hooks during the fixed loop:
+
+```text
+TaskAdapter.before_step(context)
+runtime.set_joint_position_targets(...)
+runtime.step(...)
+TaskAdapter.after_step(frame)
+TaskAdapter.evaluate(frame)
+```
+
+Success/failure updates `task_state` and `task_payload`, and state transitions
+emit events into the engine event queue. The simulator does not automatically
+stop physics, teleoperation, telemetry, or the trial. Unity decides trial
+transitions after receiving task state frames or events.
+
+## Robot Assets
+
+SimulatorServer owns its robot asset copy:
+
+```text
+assets/robots/CASBOT02_7dof_with_Brainco/
+  CASBOT02_ENCOS_7dof_shell_20251015.xml
+  meshes/
+```
+
+The upstream reference is TeleopServer:
+
+```text
+/home/robbie/projects/xr_teleop_server_lite
+```
+
+The simulator-owned copy intentionally differs from TeleopServer assets:
+
+- base is fixed for first-stage robot/task simulation
+- position actuators are added for TeleopServer `control_joint_names`
+
+TeleopServer does not need MuJoCo actuators, so actuator edits should stay in
+the simulator-owned copy. `scripts/patch_robot_actuators.py` can regenerate the
+position actuator block from TeleopServer robot config.
+
+## Empty Task
+
+`empty` is a first-class task for pure robot simulation and ROS2 command
+integration testing.
+
+Current active load path:
+
+```text
+assets/robots/CASBOT02_7dof_with_Brainco/CASBOT02_ENCOS_7dof_shell_20251015.xml
+```
+
+Future task-scene composition point:
+
+```text
+assets/tasks/empty/scene.xml
+```
+
+The scene file exists, but MuJoCo include/meshdir behavior still needs validation
+before it becomes the active load path.
+
+## Unity gRPC Contract
+
+Unity calls `ResearchSimulationService` on port `50062`.
+
+Supported methods:
+
+- `LoadTask(robot_type, task_type)`
+- `ResetTrial(trial_context, random_seed)`
+- `StartTrial(trial_id)`
+- `StopTrial(trial_id, reason)`
+- `StreamSimulationState(trial_id, target_rate_hz, include_*)`
+- `StreamTaskEvents(trial_id)`
+
+Contract rules:
+
+- gRPC methods must not own ROS2 subscriptions or MuJoCo stepping.
+- `StartTrial` marks active trial attribution only.
+- `StopTrial` clears active trial attribution only.
+- `StreamSimulationState` reads latest engine frames.
+- `StreamTaskEvents` drains events emitted by task adapters.
+- If a task reports success/failure, Unity decides whether to stop trial,
+  teleoperation, and telemetry.
+
+## TeleopServer ROS2 Contract
+
+TeleopServer interacts with SimulatorServer through ROS2:
+
+```text
+TeleopServer -> SimulatorServer:
+  /switch_teleoperation  std_srvs/srv/SetBool
+  /joint_data            sensor_msgs/JointState
+
+SimulatorServer -> ROS2:
+  /joint_states          sensor_msgs/JointState
+```
+
+`/switch_teleoperation`:
+
+- `{data: true}` enables acceptance of `/joint_data`.
+- `{data: false}` disables new command acceptance.
+- disabling teleoperation holds the last accepted target and continues physics.
+
+`/joint_data`:
+
+- must include `name`
+- `position` is joint-space position target
+- names are indexed against TeleopServer `control_joint_names`
+- unknown, duplicate, missing, non-finite, or large-jump commands are rejected
+
+`/joint_states`:
+
+- publishes only TeleopServer control joints
+- order matches `control_joint_names`
+- default rate is `ros.joint_state_rate_hz`, currently 50 Hz
+- publishes valid robot state after scene load
+
+## TelemetryServer Contract
+
+TelemetryServer remains passive.
+
+SimulatorServer may publish:
+
+```text
+/research/sim/state
+/research/sim/event
+```
+
+TelemetryServer may subscribe and assign samples/events to its active trial
+window. SimulatorServer does not call TelemetryServer, wait for telemetry
+acknowledgement, or require telemetry to be online.
+
+If simulator ROS2 observation messages do not carry `trial_id`, TelemetryServer
+owns attribution to the active trial window opened by Unity.
+
+## Startup Validation and Failure Policy
+
+Startup should fail for:
+
+- ROS2 unavailable when `ros.require_ros` is true
+- TeleopServer robot config path missing
+- missing or invalid `control_joint_names`
+- simulator robot asset path missing
+- simulator robot XML missing control joints
+- simulator robot XML missing required actuators
+
+Task scene missing should be reported through `LoadTask` failure unless it is a
+configured default scene required at startup.
+
+## Known Limitations
+
+- `assets/tasks/empty/scene.xml` is not the active load path yet because MuJoCo
+  include/meshdir behavior needs more validation.
+- `RosBridge` currently publishes `/joint_states` but does not publish optional
+  `/research/sim/state` or `/research/sim/event`.
+- object poses, contacts, and real task metrics are not implemented yet.
+- weak hold behavior for non-control joints is documented but not implemented.
+- `DmControlRuntime` can fall back to native MuJoCo because local dm_control and
+  mujoco package versions are incompatible.

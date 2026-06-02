@@ -11,6 +11,7 @@ dependencies = [
   "dm-control>=1.0.20",
   "grpcio>=1.78",
   "grpcio-tools>=1.78",
+  "mujoco>=3.0",
   "numpy>=1.24",
   "protobuf>=4.25",
   "PyYAML>=6.0",
@@ -28,3 +29,6 @@ where = ["src"]
 [tool.ruff]
 line-length = 100
 target-version = "py310"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]

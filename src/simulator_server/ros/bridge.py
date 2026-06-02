@@ -1,0 +1,109 @@
+from __future__ import annotations
+
+import threading
+from typing import Any
+
+from simulator_server.config import RosConfig
+from simulator_server.control.command_buffer import CommandBuffer
+from simulator_server.core.engine import SimulationEngine
+
+
+class RosBridge:
+    def __init__(
+        self,
+        config: RosConfig,
+        command_buffer: CommandBuffer,
+        engine: SimulationEngine,
+    ):
+        self.config = config
+        self.command_buffer = command_buffer
+        self.engine = engine
+        self._rclpy: Any | None = None
+        self._node: Any | None = None
+        self._executor: Any | None = None
+        self._thread: threading.Thread | None = None
+        self._joint_state_publisher: Any | None = None
+
+    def start(self) -> None:
+        try:
+            import rclpy
+            from rclpy.executors import SingleThreadedExecutor
+            from sensor_msgs.msg import JointState
+            from std_srvs.srv import SetBool
+        except ImportError:
+            if self.config.require_ros:
+                raise
+            return
+
+        self._rclpy = rclpy
+        if not rclpy.ok():
+            rclpy.init()
+
+        self._node = rclpy.create_node("xr_research_simulator_server")
+        self._joint_state_publisher = self._node.create_publisher(
+            JointState,
+            self.config.joint_states_topic,
+            10,
+        )
+        self._node.create_subscription(
+            JointState,
+            self.config.joint_data_topic,
+            self._handle_joint_data,
+            10,
+        )
+        self._node.create_service(
+            SetBool,
+            self.config.teleoperation_switch_service,
+            self._handle_switch_teleoperation,
+        )
+        publish_period = 1.0 / self.config.joint_state_rate_hz
+        self._node.create_timer(publish_period, self._publish_joint_states)
+
+        self._executor = SingleThreadedExecutor()
+        self._executor.add_node(self._node)
+        self._thread = threading.Thread(
+            target=self._executor.spin,
+            name="simulator_ros_bridge",
+            daemon=True,
+        )
+        self._thread.start()
+
+    def stop(self) -> None:
+        if self._executor is not None:
+            self._executor.shutdown()
+        if self._thread is not None:
+            self._thread.join(timeout=2.0)
+        if self._node is not None:
+            self._node.destroy_node()
+        if self._rclpy is not None and self._rclpy.ok():
+            self._rclpy.shutdown()
+
+    def _handle_switch_teleoperation(self, request, response):
+        self.command_buffer.set_teleoperation_enabled(bool(request.data))
+        response.success = True
+        response.message = (
+            "teleoperation enabled" if request.data else "teleoperation disabled"
+        )
+        return response
+
+    def _handle_joint_data(self, message) -> None:
+        self.command_buffer.submit(
+            list(message.name),
+            [float(value) for value in message.position],
+        )
+
+    def _publish_joint_states(self) -> None:
+        if self._joint_state_publisher is None or self._node is None:
+            return
+        frame = self.engine.get_latest_frame_sync()
+        if frame is None or frame.robot is None:
+            return
+
+        from sensor_msgs.msg import JointState
+
+        message = JointState()
+        message.header.stamp = self._node.get_clock().now().to_msg()
+        message.name = list(frame.robot.joint_names)
+        message.position = [float(value) for value in frame.robot.qpos]
+        message.velocity = [float(value) for value in frame.robot.qvel]
+        self._joint_state_publisher.publish(message)

@@ -4,6 +4,8 @@ Independent server-side simulator for XR teleoperation research, built around `d
 
 This project is a simulator first, with Unity service bindings layered on top. It is intentionally separate from the existing teleoperation server and the telemetry server. Its job is to own server-side task simulation, follow ROS2 joint-space position commands from TeleopServer, and stream simulation state to Unity through `ResearchSimulationService`. Optional research logging data can be exposed as ROS2 topics for passive subscription by the telemetry server.
 
+See [Architecture](docs/ARCHITECTURE.md) for code structure, runtime ownership, and contracts with Unity, TeleopServer, TelemetryServer, and ROS2. See [Research Task Specifications](docs/TASKS.md) for task-specific success/failure rules.
+
 ## Responsibilities
 
 - Load task scenes requested by Unity through `LoadTask`.
@@ -93,7 +95,7 @@ SimulatorServer should use TeleopServer's `control_joint_names` ordering for `/j
 
 The simulator-owned robot copy uses a fixed base for the first implementation. Position actuators should be added for `control_joint_names`; other movable joints should use weak hold behavior.
 
-The `empty` task loads `assets/tasks/empty/scene.xml`, a robot-only fixed-base scene. It should be used first to validate ROS2 `/joint_data` to MuJoCo actuator control before adding object tasks such as `pick_place`.
+The first `empty` task implementation loads the fixed-base simulator robot asset directly. `assets/tasks/empty/scene.xml` exists as the future task-scene composition point once MuJoCo include/meshdir behavior is validated. Use `empty` first to validate ROS2 `/joint_data` to MuJoCo actuator control before adding object tasks such as `pick_place`.
 
 ## Internal Architecture
 
@@ -167,6 +169,10 @@ Generated files under `src/simulator_server/generated/` are committed to this re
 
 `dm_control` may require a working MuJoCo/OpenGL setup. For headless Linux operation, configure EGL or OSMesa according to the deployment machine.
 
+The runtime first tries `dm_control.mujoco.Physics`. If the installed `dm_control` and `mujoco` packages are incompatible, it falls back to the native `mujoco.MjModel/MjData` path while keeping the same runtime interface.
+
+ROS2 writes logs under `~/.ros/log` by default. In restricted shells or sandboxed checks, set `ROS_LOG_DIR=/tmp` before starting the server.
+
 ## Compile and Check
 
 Use the same environment setup before checks:
@@ -196,6 +202,6 @@ python clients/fake_simulation_client.py --address localhost:50062
 
 ## Current Status
 
-This is an initial architecture skeleton. It includes the gRPC service surface, task/runtime abstraction, a `dm_control` runtime placeholder, configuration, protocol generation scripts, and project documentation. Real task MJCF assets and task adapters are the next implementation layer.
+This is an early implementation skeleton. It includes the gRPC service surface, generated protocol code, `SimulationEngine` fixed-loop ownership, `CommandBuffer`, task adapter interfaces, robot config validation, a `dm_control`/native-MuJoCo runtime path, simulator-owned robot assets with position actuators, ROS2 bridge basics, and project documentation. End-to-end ROS2/gRPC smoke testing, optional research observation topics, and real object task adapters are the next implementation layer.
 
 See [Experiment Architecture and Call Flow](docs/EXPERIMENT_FLOW.md) for the target three-service orchestration model.

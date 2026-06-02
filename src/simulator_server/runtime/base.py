@@ -86,5 +86,8 @@ class SimulationRuntime:
     def stop_trial(self, trial_id: str, reason: str) -> float:
         raise NotImplementedError
 
+    def set_joint_position_targets(self, joint_names: list[str], positions: list[float]) -> None:
+        raise NotImplementedError
+
     def step(self, trial_id: str) -> SimulationFrame:
         raise NotImplementedError
