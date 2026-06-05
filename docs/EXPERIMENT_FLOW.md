@@ -120,9 +120,9 @@ Robot joint names must match TeleopServer's robot config, especially `control_jo
 
 The first simulator task should be `empty`, a robot-only task that loads no task objects. It uses a fixed-base robot scene and is the first integration target for ROS2 `/joint_data` to actuator control.
 
-Task-specific behavior should be implemented through `TaskAdapter` objects. A task adapter owns scene selection, reset randomization, object metadata, task metrics, task events, and step hooks such as `before_step` and `after_step`. `empty` is the minimal adapter and should still follow this shape.
+Task-specific behavior should be implemented through dm_control Task-compatible `TaskAdapter` objects. A task adapter owns scene selection, reset randomization, object metadata, task metrics, task events, and dm_control hooks such as `initialize_episode`, `before_step`, `after_step`, `get_observation`, `get_reward`, and `get_termination`. `empty` is the minimal adapter and should still follow this shape.
 
-Task success/failure evaluation is part of `TaskAdapter`. During each simulation loop, the engine calls task hooks around the runtime step and lets the adapter update `task_state`, `task_payload`, and task events. Standard task states are:
+Task success/failure evaluation is part of `TaskAdapter`. During each simulation loop, `SimulationEngine` reads the latest command target and asks `DmControlRuntime` to step its dm_control `Environment`. The environment owns the task hook order, and the adapter updates `task_state`, `task_payload`, and task events from that lifecycle. Standard task states are:
 
 ```text
 not_started

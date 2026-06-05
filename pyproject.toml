@@ -17,6 +17,9 @@ dependencies = [
   "PyYAML>=6.0",
 ]
 
+[project.scripts]
+simulator-server = "simulator_server.main:main"
+
 [project.optional-dependencies]
 dev = [
   "pytest>=8.0",

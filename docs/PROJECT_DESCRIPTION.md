@@ -67,14 +67,14 @@ The implementation is split into:
 
 - gRPC service layer: protocol translation and Unity request handling only.
 - runtime interface: backend-independent simulation API.
-- `DmControlRuntime`: `dm_control` implementation.
+- `DmControlRuntime`: dm_control `Physics`/`Task`/`Environment` implementation.
 - ROS2 bridge: `/switch_teleoperation`, `/joint_data`, and `/joint_states` integration.
 - joint position controller: target buffering, target jump limiting, and actuator control.
 - task registry: maps task types such as `pick_place`, `push_t`, and `insert_block` to MJCF assets.
 - fixed-rate physics loop: keeps simulation running independently of Unity gRPC streams.
 - `SimulationEngine`: the single owner of the fixed-rate simulation loop and active runtime.
 - `CommandBuffer`: an independent control-layer object that validates and stores the latest accepted joint command.
-- `TaskAdapter`: task-specific scene/reset/metric/event logic with step hooks.
+- `TaskAdapter`: dm_control Task-compatible task-specific scene/reset/metric/event logic.
 
 The first implementation supports placeholder scene configs when MJCF files are not present, so protocol integration can be tested before final assets are ready.
 
@@ -88,7 +88,7 @@ core/
   SimulationEngine, latest state snapshot, trial attribution, event queue
 
 runtime/
-  backend-specific load/reset/single-step/state extraction
+  backend-specific dm_control Environment construction, load/reset/single-step/state extraction
 
 ros/
   ROS2 node, topic subscribers/publishers, service handlers
@@ -100,14 +100,14 @@ robots/
   TeleopServer config loading, joint ordering, asset/actuator validation
 
 tasks/
-  TaskAdapter base class, task registry, task-specific scene/object/metric logic
+  dm_control Task-compatible adapter base class, task registry, task-specific scene/object/metric logic
 ```
 
-`SimulationEngine` is the only loop owner. It owns the fixed-rate physics loop, active runtime, active task adapter, latest state snapshot, active trial attribution, and task event queue. `DmControlRuntime` should not create service threads or own the fixed loop; it should load/reset/step/extract state when called by the engine.
+`SimulationEngine` is the only loop owner. It owns the fixed-rate physics loop, active runtime, active task adapter, latest state snapshot, active trial attribution, and task event queue. `DmControlRuntime` should not create service threads or own the fixed loop; it should construct a dm_control `Environment`, then load/reset/step/extract state when called by the engine.
 
 `CommandBuffer` is independent from both ROS2 and MuJoCo. ROS2 writes named `/joint_data` commands into it, the buffer validates names/lengths/jumps/staleness, and the engine reads the latest accepted target during stepping.
 
-`TaskAdapter` should expose step hooks, at minimum `before_step` and `after_step`, so task-specific reset randomization, metrics, success/failure checks, and event emission do not leak into runtime or gRPC code.
+`TaskAdapter` should align with dm_control's task model. It can subclass or wrap a dm_control task, but its lifecycle should be driven by dm_control `Environment.step(action)` rather than by a hand-written hook sequence in gRPC or ROS code. Task-specific reset randomization, metrics, success/failure checks, rewards/termination, and event emission should stay in the task layer.
 
 The simulator should run its own fixed-rate physics loop. `StartTrial` and `StopTrial` control trial attribution and Unity-facing trial lifecycle, not whether physics exists or steps. gRPC state streaming should read the latest simulation frame rather than being the only driver of simulation stepping.
 
@@ -212,7 +212,7 @@ The `empty` task is a first-class task type for pure robot simulation. The first
 
 ## Task Evaluation
 
-Task success/failure detection belongs to `TaskAdapter`, not to gRPC services, ROS2 bridge code, or generic MuJoCo runtime code.
+Task success/failure detection belongs to dm_control Task-compatible adapters, not to gRPC services, ROS2 bridge code, or generic MuJoCo runtime code.
 
 Each task adapter should maintain a task state:
 
@@ -225,13 +225,16 @@ aborted
 timeout
 ```
 
-The simulation engine calls task hooks during the fixed-rate loop:
+The simulation engine owns the fixed-rate loop, but task hook ordering should be
+provided by dm_control `Environment.step(action)`:
 
 ```text
-TaskAdapter.before_step(context)
-runtime.step(...)
-TaskAdapter.after_step(snapshot)
-TaskAdapter.evaluate(snapshot)
+SimulationEngine fixed loop
+CommandBuffer latest target -> action
+DmControlRuntime.step(action)
+dm_control Environment.step(action)
+Task before_step/after_step/reward/termination
+snapshot extraction
 ```
 
 Task evaluation should update the latest snapshot task metrics:

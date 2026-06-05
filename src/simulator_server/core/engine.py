@@ -48,7 +48,7 @@ class SimulationEngine:
         task_config = self._task_config(task_type)
         task = create_task_adapter(task_type, task_config)
         with self._lock:
-            scene = self.runtime.load_task(robot_type, task_type)
+            scene = self.runtime.load_task(robot_type, task_type, task)
             self.active_task = task
             self.current_scene = scene
             self.latest_frame = None
@@ -64,6 +64,12 @@ class SimulationEngine:
             if self.active_task is None or self.active_task.task_type != task_type:
                 task_config = self._task_config(task_type)
                 self.active_task = create_task_adapter(task_type, task_config)
+            if self.current_scene is None:
+                self.current_scene = self.runtime.load_task(
+                    trial_context.get("robot_type", ""),
+                    task_type,
+                    self.active_task,
+                )
             self.active_task.reset(trial_context, random_seed)
             scene = self.runtime.reset_trial(trial_context, random_seed)
             self.current_scene = scene
@@ -73,11 +79,11 @@ class SimulationEngine:
     async def start_trial(self, trial_id: str) -> float:
         with self._lock:
             self.active_trial_id = trial_id
-            return self.latest_frame.sim_time if self.latest_frame is not None else 0.0
+            return self.runtime.start_trial(trial_id)
 
     async def stop_trial(self, trial_id: str, reason: str) -> float:
         with self._lock:
-            sim_time = self.latest_frame.sim_time if self.latest_frame is not None else 0.0
+            sim_time = self.runtime.stop_trial(trial_id, reason)
             if trial_id == self.active_trial_id:
                 self.active_trial_id = ""
             return sim_time
@@ -88,6 +94,26 @@ class SimulationEngine:
     def get_latest_frame_sync(self) -> SimulationFrame | None:
         with self._lock:
             return self.latest_frame
+
+    def action_from_latest_command_sync(self):
+        with self._lock:
+            return self.runtime.action_from_command(self.command_buffer.snapshot())
+
+    def action_spec_sync(self):
+        with self._lock:
+            return self.runtime.action_spec()
+
+    def reset_environment_sync(self):
+        with self._lock:
+            return self.runtime.reset_environment()
+
+    def step_action_sync(self, action):
+        with self._lock:
+            if self.current_scene is None:
+                return None
+            time_step, frame = self.runtime.step_action(self.active_trial_id, action)
+            self._record_frame_locked(frame)
+            return time_step
 
     async def is_trial_active(self, trial_id: str) -> bool:
         return self.is_trial_active_sync(trial_id)
@@ -116,19 +142,12 @@ class SimulationEngine:
 
     def _step_locked(self) -> None:
         command = self.command_buffer.snapshot()
-        if self.active_task is not None:
-            self.active_task.before_step({"command": command})
+        frame = self.runtime.step(self.active_trial_id, command)
+        self._record_frame_locked(frame)
 
-        if command.target_positions is not None:
-            self.runtime.set_joint_position_targets(
-                self.command_buffer.control_joint_names,
-                command.target_positions,
-            )
-
-        frame = self.runtime.step(self.active_trial_id)
+    def _record_frame_locked(self, frame: SimulationFrame) -> None:
         if self.active_task is not None:
-            self.active_task.after_step(frame)
-            task_state, task_payload = self.active_task.evaluate(frame)
+            task_state, task_payload = self.active_task.evaluate()
             frame = SimulationFrame(
                 trial_id=frame.trial_id,
                 sequence=frame.sequence,

@@ -10,7 +10,7 @@ Unity-side task objectives should remain available as fallback behavior when Sim
 
 ## Common Simulator Task Model
 
-Each research task should be implemented as a `TaskAdapter`.
+Each research task should be implemented as a dm_control Task-compatible `TaskAdapter`.
 
 Recommended module layout:
 
@@ -31,16 +31,19 @@ The task adapter owns:
 - task-specific success/failure evaluation
 - task metrics
 - task event generation
-- `before_step` and `after_step` hooks
+- dm_control lifecycle hooks such as `initialize_episode`, `before_step`,
+  `after_step`, `get_observation`, `get_reward`, and `get_termination`
 
-The simulation engine owns the fixed-rate loop and calls task adapters around each runtime step:
+The simulation engine owns the fixed-rate loop, but dm_control `Environment`
+owns task hook ordering:
 
 ```text
-TaskAdapter.before_step(context)
-runtime.apply_control(...)
-snapshot = runtime.step(...)
-TaskAdapter.after_step(snapshot)
-TaskAdapter.evaluate(snapshot)
+SimulationEngine fixed loop
+CommandBuffer latest target -> action
+DmControlRuntime.step(action)
+dm_control Environment.step(action)
+Task lifecycle hooks
+snapshot/task metric extraction
 ```
 
 Standard task states:

@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 
 from simulator_server.config import AppConfig
+from simulator_server.control.command import CommandBufferSnapshot
 from simulator_server.robots.teleop_config import load_teleop_robot_config
 from simulator_server.runtime.base import (
     ObjectConfigState,
@@ -20,6 +21,7 @@ from simulator_server.runtime.base import (
     SimulationFrame,
     SimulationRuntime,
 )
+from simulator_server.tasks.base import TaskAdapter
 
 
 class NativeMujocoPhysics:
@@ -39,6 +41,9 @@ class NativeMujocoPhysics:
     def step(self) -> None:
         self._mujoco.mj_step(self.model, self.data)
 
+    def set_control(self, action) -> None:
+        self.data.ctrl[:] = action
+
     def reset(self) -> None:
         self._mujoco.mj_resetData(self.model, self.data)
 
@@ -53,6 +58,28 @@ class NativeMujocoPhysics:
         return int(object_id)
 
 
+class NativeMujocoEnvironment:
+    """Compatibility wrapper for native MuJoCo while dm_control is version-blocked."""
+
+    def __init__(self, physics: NativeMujocoPhysics, task: TaskAdapter):
+        self.physics = physics
+        self.task = task
+
+    def reset(self) -> None:
+        self.physics.reset()
+        self.task.initialize_episode(self.physics)
+
+    def step(self, action) -> None:
+        self.task.before_step(action, self.physics)
+        self.physics.step()
+        self.task.after_step(self.physics)
+        self.task.get_reward(self.physics)
+        self.task.get_termination(self.physics)
+
+    def action_spec(self):
+        return self.task.action_spec(self.physics)
+
+
 class DmControlRuntime(SimulationRuntime):
     """dm_control-backed runtime.
 
@@ -63,6 +90,8 @@ class DmControlRuntime(SimulationRuntime):
     def __init__(self, config: AppConfig):
         self.config = config
         self.physics = None
+        self.environment = None
+        self.task: TaskAdapter | None = None
         self.current_scene: SceneConfigState | None = None
         self.current_trial_id = ""
         self.sequence = 0
@@ -72,15 +101,20 @@ class DmControlRuntime(SimulationRuntime):
         ).control_joint_names
         self._actuator_ids_by_joint: dict[str, int] = {}
 
-    def load_task(self, robot_type: str, task_type: str) -> SceneConfigState:
+    def load_task(self, robot_type: str, task_type: str, task: TaskAdapter) -> SceneConfigState:
         task_config = self._task_config(task_type)
         mjcf_path = self._resolve_mjcf_path(task_config)
+        self.task = task
 
         if mjcf_path.exists():
             self.physics = self._load_physics(mjcf_path)
             self._build_actuator_map()
+            self.environment = self._build_environment(self.physics, task)
+            self.environment.reset()
             scene = self._build_scene_config_from_physics(robot_type, task_type, task_config)
         else:
+            self.physics = None
+            self.environment = None
             scene = self._build_placeholder_scene_config(robot_type, task_type, task_config)
 
         self.current_scene = scene
@@ -88,13 +122,18 @@ class DmControlRuntime(SimulationRuntime):
 
     def reset_trial(self, trial_context: dict[str, Any], random_seed: int) -> SceneConfigState:
         if self.current_scene is None:
+            if self.task is None:
+                raise RuntimeError("Cannot reset trial before a task has been loaded")
             self.load_task(
                 trial_context.get("robot_type", ""),
                 trial_context.get("task_type", ""),
+                self.task,
             )
         self.sequence = 0
-        if self.physics is not None:
-            np.random.seed(random_seed)
+        np.random.seed(random_seed)
+        if self.environment is not None:
+            self.environment.reset()
+        elif self.physics is not None:
             self.physics.reset()
         return self.current_scene
 
@@ -109,32 +148,43 @@ class DmControlRuntime(SimulationRuntime):
             self.current_trial_id = ""
         return self._sim_time()
 
-    def set_joint_position_targets(self, joint_names: list[str], positions: list[float]) -> None:
-        if self.physics is None:
-            return
-        if len(joint_names) != len(positions):
-            raise ValueError("joint_names and positions must have the same length")
-        for joint_name, position in zip(joint_names, positions, strict=True):
-            actuator_id = self._actuator_ids_by_joint.get(joint_name)
-            if actuator_id is None:
-                raise ValueError(f"No position actuator for joint: {joint_name}")
-            self.physics.data.ctrl[actuator_id] = float(position)
+    def step(self, trial_id: str, command: CommandBufferSnapshot) -> SimulationFrame:
+        return self.step_action(trial_id, self.action_from_command(command))[1]
 
-    def step(self, trial_id: str) -> SimulationFrame:
-        if self.physics is not None:
+    def step_action(self, trial_id: str, action) -> tuple[Any, SimulationFrame]:
+        time_step = None
+        if self.environment is not None:
+            time_step = self.environment.step(action)
+        elif self.physics is not None:
             self.physics.step()
         self.sequence += 1
-        return SimulationFrame(
-            trial_id=trial_id,
-            sequence=self.sequence,
-            sim_time=self._sim_time(),
-            timestamp_utc_ms=int(time.time() * 1000),
-            robot=self._robot_state(),
-            object_poses=self._object_poses(),
-            contacts=[],
-            task_state="running",
-            task_payload={},
+        return (
+            time_step,
+            SimulationFrame(
+                trial_id=trial_id,
+                sequence=self.sequence,
+                sim_time=self._sim_time(),
+                timestamp_utc_ms=int(time.time() * 1000),
+                robot=self._robot_state(),
+                object_poses=self._object_poses(),
+                contacts=[],
+                task_state="running",
+                task_payload={},
+            ),
         )
+
+    def action_from_command(self, command: CommandBufferSnapshot) -> np.ndarray:
+        return self._build_action(command)
+
+    def action_spec(self):
+        if self.environment is None:
+            raise RuntimeError("Cannot get action spec before loading a dm_control environment")
+        return self.environment.action_spec()
+
+    def reset_environment(self):
+        if self.environment is None:
+            raise RuntimeError("Cannot reset before loading a dm_control environment")
+        return self.environment.reset()
 
     def _task_config(self, task_type: str) -> dict[str, Any]:
         registry = (self.config.tasks.get("registry") or {})
@@ -164,6 +214,20 @@ class DmControlRuntime(SimulationRuntime):
             )
             return NativeMujocoPhysics.from_xml_path(mjcf_path)
 
+    @staticmethod
+    def _build_environment(physics, task: TaskAdapter):
+        if isinstance(physics, NativeMujocoPhysics):
+            return NativeMujocoEnvironment(physics, task)
+
+        from dm_control.rl import control
+
+        return control.Environment(
+            physics,
+            task,
+            time_limit=float("inf"),
+            n_sub_steps=1,
+        )
+
     def _build_actuator_map(self) -> None:
         if self.physics is None:
             self._actuator_ids_by_joint = {}
@@ -175,6 +239,28 @@ class DmControlRuntime(SimulationRuntime):
             actuator_id = self._name2id(actuator_name, "actuator")
             actuator_ids_by_joint[joint_name] = int(actuator_id)
         self._actuator_ids_by_joint = actuator_ids_by_joint
+
+    def _build_action(self, command: CommandBufferSnapshot) -> np.ndarray:
+        if self.physics is None:
+            return np.array([], dtype=np.float64)
+
+        action = np.array(self.physics.data.ctrl, dtype=np.float64, copy=True)
+        if command.target_positions is None:
+            return action
+
+        if len(command.target_positions) != len(self._control_joint_names):
+            raise ValueError("command target length does not match control joint names")
+
+        for joint_name, position in zip(
+            self._control_joint_names,
+            command.target_positions,
+            strict=True,
+        ):
+            actuator_id = self._actuator_ids_by_joint.get(joint_name)
+            if actuator_id is None:
+                raise ValueError(f"No position actuator for joint: {joint_name}")
+            action[actuator_id] = float(position)
+        return action
 
     def _build_scene_config_from_physics(
         self,

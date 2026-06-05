@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from simulator_server.control.command import CommandBufferSnapshot
+
 
 @dataclass(frozen=True)
 class PoseState:
@@ -74,7 +76,7 @@ class SimulationFrame:
 
 
 class SimulationRuntime:
-    def load_task(self, robot_type: str, task_type: str) -> SceneConfigState:
+    def load_task(self, robot_type: str, task_type: str, task: Any) -> SceneConfigState:
         raise NotImplementedError
 
     def reset_trial(self, trial_context: dict[str, Any], random_seed: int) -> SceneConfigState:
@@ -86,8 +88,5 @@ class SimulationRuntime:
     def stop_trial(self, trial_id: str, reason: str) -> float:
         raise NotImplementedError
 
-    def set_joint_position_targets(self, joint_names: list[str], positions: list[float]) -> None:
-        raise NotImplementedError
-
-    def step(self, trial_id: str) -> SimulationFrame:
+    def step(self, trial_id: str, command: CommandBufferSnapshot) -> SimulationFrame:
         raise NotImplementedError

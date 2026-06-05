@@ -156,8 +156,10 @@ If `conda activate` is not available in a non-interactive shell, initialize cond
 Install the Python package in editable mode:
 
 ```bash
-pip install -e ".[dev]"
+python -m pip install -e ".[dev]"
 ```
+
+If the package is not installed yet, use `PYTHONPATH=src:$PYTHONPATH` when running commands from the repository root. Keep `$PYTHONPATH` in the value so ROS2 paths added by `source /opt/ros/humble/setup.bash` are not overwritten.
 
 Generate Python gRPC code from the protobuf definition:
 
@@ -192,13 +194,63 @@ source /opt/ros/humble/setup.bash
 python -m simulator_server.main --config configs/simulator_server.yaml
 ```
 
+After editable install, the console script is also available:
+
+```bash
+simulator-server --config configs/simulator_server.yaml
+```
+
+Without editable install, run from the repository root with:
+
+```bash
+PYTHONPATH=src:$PYTHONPATH python -m simulator_server.main --config configs/simulator_server.yaml
+```
+
+Launch the server with a dm_control debug viewer:
+
+```bash
+PYTHONPATH=src:$PYTHONPATH python -m simulator_server.main \
+  --config configs/simulator_server.yaml \
+  --viewer \
+  --viewer-task empty
+```
+
+`--viewer` starts the gRPC/ROS server and opens a dm_control viewer. The viewer
+drives the same dm_control `Environment` owned by `SimulationEngine`; the
+headless fixed-rate driver is disabled in this mode so there is still only one
+physics loop owner.
+
+To launch only the viewer without the gRPC/ROS server:
+
+```bash
+PYTHONPATH=src:$PYTHONPATH python -m simulator_server.main \
+  --config configs/simulator_server.yaml \
+  --viewer-only \
+  --viewer-task empty
+```
+
 ## Smoke Test
+
+Start the server in one terminal first, then run the fake client from another
+terminal:
 
 ```bash
 conda activate ik_env
 source /opt/ros/humble/setup.bash
-python clients/fake_simulation_client.py --address localhost:50062
+PYTHONPATH=src:$PYTHONPATH python clients/fake_simulation_client.py --address localhost:50062
 ```
+
+To verify loading a task a second time in the same client process:
+
+```bash
+PYTHONPATH=src:$PYTHONPATH python clients/fake_simulation_client.py \
+  --address localhost:50062 \
+  --second-load
+```
+
+If the client reports that `SimulatorServer is not reachable`, the server is not
+listening on `localhost:50062` or exited during startup. Check the server
+terminal first.
 
 ## Current Status
 

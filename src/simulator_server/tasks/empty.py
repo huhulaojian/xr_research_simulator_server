@@ -9,7 +9,7 @@ class EmptyTaskAdapter(TaskAdapter):
     def __init__(self, task_config: dict[str, Any]):
         super().__init__("empty", task_config)
 
-    def evaluate(self, frame):
+    def evaluate(self):
         self.task_state = TASK_RUNNING
         payload = dict(self.task_payload)
         payload["robot_only"] = True

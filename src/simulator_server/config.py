@@ -193,4 +193,24 @@ def parse_args() -> argparse.Namespace:
         default="configs/simulator_server.yaml",
         help="Path to simulator server YAML config.",
     )
+    parser.add_argument(
+        "--viewer",
+        action="store_true",
+        help="Launch a dm_control viewer alongside the gRPC/ROS server.",
+    )
+    parser.add_argument(
+        "--viewer-only",
+        action="store_true",
+        help="Launch only the dm_control viewer without starting gRPC/ROS.",
+    )
+    parser.add_argument(
+        "--viewer-task",
+        default="empty",
+        help="Task type to load when --viewer or --viewer-only is set.",
+    )
+    parser.add_argument(
+        "--viewer-robot-type",
+        default="c02_7dof",
+        help="Robot type label to use when --viewer or --viewer-only is set.",
+    )
     return parser.parse_args()

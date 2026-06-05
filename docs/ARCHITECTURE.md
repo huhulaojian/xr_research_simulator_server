@@ -49,9 +49,8 @@ src/simulator_server/
     base.py
       Backend-independent scene/frame/runtime dataclasses and runtime interface.
     dm_control_runtime.py
-      MuJoCo runtime implementation. Tries dm_control first and falls back to
-      native mujoco when the installed dm_control and mujoco packages are
-      incompatible.
+      dm_control-based runtime implementation. It loads MJCF, builds dm_control
+      Physics/Environment objects, applies actions, and extracts frames.
 
   ros/
     bridge.py
@@ -65,7 +64,8 @@ src/simulator_server/
 
   tasks/
     base.py
-      TaskAdapter interface, task states, and task event dataclasses.
+      dm_control Task-compatible adapter interface, task states, and task event
+      dataclasses.
     empty.py
       Robot-only task adapter.
     registry.py
@@ -121,7 +121,26 @@ read the latest frame.
 The engine reads the latest accepted target and passes it to runtime actuator
 control during each physics step.
 
-## Runtime
+## dm_control Environment Boundary
+
+SimulatorServer should use dm_control's native `Environment` and `Task`
+architecture as the simulator primitive.
+
+`SimulationEngine` remains the only application-level loop owner, but each loop
+iteration should advance simulation through a dm_control environment step:
+
+```text
+command_buffer.latest_target()
+  -> action vector
+  -> dm_control Environment.step(action)
+  -> dm_control Task hooks
+  -> latest simulator frame
+```
+
+This keeps dm_control responsible for task hook ordering, action application,
+observation/reward/termination semantics, and episode initialization, while the
+server still owns gRPC/ROS integration, trial attribution, stream snapshots, and
+event queues.
 
 `DmControlRuntime` is backend-specific. It should not create service threads or
 own the fixed loop.
@@ -129,24 +148,45 @@ own the fixed loop.
 Runtime responsibilities:
 
 - load MJCF task/robot scene
-- reset physics state
-- apply joint position targets to MuJoCo actuators
-- step physics once when called by the engine
+- construct dm_control `Physics`, `Task`, and `Environment`
+- reset the environment when a scene/trial reset is requested
+- convert the latest joint target into the environment action vector
+- step the environment once when called by the engine
 - extract robot joint state, object poses, contacts, and task-facing frame data
 
-The runtime first tries `dm_control.mujoco.Physics.from_xml_path`. With local
-`dm_control 1.0.41` and `mujoco 3.9.0`, dm_control can fail with a MuJoCo model
-field mismatch such as `flex_bandwidth`. In that case, runtime falls back to
-native `mujoco.MjModel/MjData` while keeping the same runtime interface.
+Direct native MuJoCo stepping should be treated only as a temporary compatibility
+escape hatch while dependency versions are being fixed. It should not become the
+main simulator architecture or the visualization path.
+
+## Visualization
+
+The debug visualization path should use dm_control's viewer directly:
+
+```text
+simulator-server --viewer --viewer-task empty
+  -> start normal gRPC/ROS server
+  -> load DmControlRuntime
+  -> construct dm_control Environment
+  -> dm_control.viewer.launch(engine-backed environment proxy)
+```
+
+The default `--viewer` mode keeps the server online and lets dm_control viewer
+drive the same `Environment` owned by `SimulationEngine`. The headless
+fixed-rate driver is not started in viewer mode, so there is still only one
+physics loop owner. ROS2 continues to update `CommandBuffer`, and the viewer
+policy reads the latest command target from that buffer before each viewer step.
+
+`--viewer-only` launches only the viewer and does not start gRPC, ROS2, or the
+`SimulationEngine` fixed loop.
 
 ## TaskAdapter
 
-Task-specific behavior belongs in `TaskAdapter`, not in gRPC, ROS2, or generic
-runtime code.
+Task-specific behavior belongs in dm_control Task-compatible adapters, not in
+gRPC, ROS2, or generic runtime code.
 
 Task-specific success/failure rules are documented in [Research Task Specifications](TASKS.md).
 
-Task adapters own:
+Task adapters should subclass or wrap dm_control's task abstraction and own:
 
 - scene selection
 - reset randomization
@@ -154,7 +194,8 @@ Task adapters own:
 - task metrics
 - success/failure/timeout evaluation
 - task event emission
-- `before_step` and `after_step` hooks
+- dm_control hooks such as `initialize_episode`, `before_step`, `after_step`,
+  `get_observation`, `get_reward`, and `get_termination`
 
 Standard task states:
 
@@ -167,14 +208,16 @@ aborted
 timeout
 ```
 
-The engine calls task hooks during the fixed loop:
+The engine should not manually reproduce dm_control's hook sequence. The target
+loop is:
 
 ```text
-TaskAdapter.before_step(context)
-runtime.set_joint_position_targets(...)
-runtime.step(...)
-TaskAdapter.after_step(frame)
-TaskAdapter.evaluate(frame)
+SimulationEngine fixed loop
+  -> read CommandBuffer
+  -> runtime.step(action)
+  -> dm_control Environment.step(action)
+  -> dm_control Task hooks
+  -> extract frame and task metrics
 ```
 
 Success/failure updates `task_state` and `task_payload`, and state transitions
