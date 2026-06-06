@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
+from dm_control.rl.control import Task as DmControlTask
 
 
 TaskState = str
@@ -25,42 +26,9 @@ class TaskEventState:
     payload: dict[str, Any] = field(default_factory=dict)
 
 
-class _DmControlTaskCompatibility:
-    def __init__(self, random=None):
-        self._random = np.random.RandomState(random)
-
-    def action_spec(self, physics):
-        try:
-            from dm_control import mujoco
-        except ImportError:
-            return None
-        return mujoco.action_spec(physics)
-
-    def before_step(self, action, physics) -> None:
-        if hasattr(physics, "set_control"):
-            physics.set_control(action)
-        elif hasattr(physics, "data"):
-            physics.data.ctrl[:] = action
-
-    def after_step(self, physics) -> None:
-        return None
-
-    def get_observation(self, physics) -> dict[str, Any]:
-        return {}
-
-    def get_reward(self, physics) -> float:
-        return 0.0
-
-    def get_termination(self, physics) -> float | None:
-        return None
-
-    def initialize_episode(self, physics) -> None:
-        return None
-
-
-class TaskAdapter(_DmControlTaskCompatibility):
+class TaskAdapter(DmControlTask):
     def __init__(self, task_type: str, task_config: dict[str, Any]):
-        super().__init__(random=None)
+        self._random = np.random.RandomState(None)
         self.task_type = task_type
         self.task_config = task_config
         self.task_state: TaskState = TASK_NOT_STARTED
@@ -91,6 +59,17 @@ class TaskAdapter(_DmControlTaskCompatibility):
 
     def object_configs(self) -> list[dict[str, Any]]:
         return list(self.task_config.get("objects", []))
+
+    def initialize_episode(self, physics) -> None:
+        return None
+
+    def action_spec(self, physics):
+        from dm_control import mujoco
+
+        return mujoco.action_spec(physics)
+
+    def before_step(self, action, physics) -> None:
+        physics.set_control(action)
 
     def get_observation(self, physics) -> dict[str, Any]:
         return {}
