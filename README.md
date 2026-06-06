@@ -171,7 +171,7 @@ Generated files under `src/simulator_server/generated/` are committed to this re
 
 `dm_control` may require a working MuJoCo/OpenGL setup. For headless Linux operation, configure EGL or OSMesa according to the deployment machine.
 
-The runtime first tries `dm_control.mujoco.Physics`. If the installed `dm_control` and `mujoco` packages are incompatible, it falls back to the native `mujoco.MjModel/MjData` path while keeping the same runtime interface.
+The runtime uses `dm_control.mujoco.Physics` and `dm_control.rl.control.Environment` directly. If the installed `dm_control` and `mujoco` packages are incompatible, startup or task loading should fail clearly instead of falling back to a second stepping path.
 
 ROS2 writes logs under `~/.ros/log` by default. In restricted shells or sandboxed checks, set `ROS_LOG_DIR=/tmp` before starting the server.
 
@@ -220,6 +220,19 @@ drives the same dm_control `Environment` owned by `SimulationEngine`; the
 headless fixed-rate driver is disabled in this mode so there is still only one
 physics loop owner.
 
+To inspect a specific task scene in the viewer, load it at viewer startup:
+
+```bash
+PYTHONPATH=src:$PYTHONPATH python -m simulator_server.main \
+  --config configs/simulator_server.yaml \
+  --viewer \
+  --viewer-task pick_place
+```
+
+In `--viewer` mode, gRPC `LoadTask` requests reload the viewer renderer on the
+next viewer frame, so the debug window can follow task scene changes requested
+by Unity or the fake client.
+
 To launch only the viewer without the gRPC/ROS server:
 
 ```bash
@@ -254,6 +267,6 @@ terminal first.
 
 ## Current Status
 
-This is an early implementation skeleton. It includes the gRPC service surface, generated protocol code, `SimulationEngine` fixed-loop ownership, `CommandBuffer`, task adapter interfaces, robot config validation, a `dm_control`/native-MuJoCo runtime path, simulator-owned robot assets with position actuators, ROS2 bridge basics, and project documentation. End-to-end ROS2/gRPC smoke testing, optional research observation topics, and real object task adapters are the next implementation layer.
+This is an early implementation skeleton. It includes the gRPC service surface, generated protocol code, `SimulationEngine` fixed-loop ownership, `CommandBuffer`, task adapter interfaces, robot config validation, a `dm_control` runtime path, simulator-owned robot assets with position actuators, ROS2 bridge basics, and project documentation. End-to-end ROS2/gRPC smoke testing, optional research observation topics, and real object task adapters are the next implementation layer.
 
 See [Experiment Architecture and Call Flow](docs/EXPERIMENT_FLOW.md) for the target three-service orchestration model.

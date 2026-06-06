@@ -72,6 +72,10 @@ class ControlConfig:
     require_actuators: bool
     actuator_joints: str
     uncontrolled_joint_behavior: str
+
+
+@dataclass(frozen=True)
+class SceneCompositionConfig:
     fixed_base: bool
 
 
@@ -83,6 +87,7 @@ class AppConfig:
     teleop_server: TeleopServerConfig
     robot_asset: RobotAssetConfig
     control: ControlConfig
+    scene_composition: SceneCompositionConfig
     telemetry: TelemetryConfig
     tasks: dict[str, Any]
 
@@ -96,6 +101,7 @@ def load_config(path: str | Path) -> AppConfig:
     simulation = data.get("simulation", {}) or {}
     ros = data.get("ros", {}) or {}
     control = data.get("control", {}) or {}
+    scene_composition = data.get("scene_composition", {}) or {}
     teleop_server = data.get("teleop_server", {}) or {}
     robot_asset = data.get("robot_asset", {}) or {}
     telemetry = data.get("telemetry", {}) or {}
@@ -176,7 +182,9 @@ def load_config(path: str | Path) -> AppConfig:
             require_actuators=bool(control.get("require_actuators", True)),
             actuator_joints=control.get("actuator_joints", "control"),
             uncontrolled_joint_behavior=control.get("uncontrolled_joint_behavior", "weak_hold"),
-            fixed_base=bool(control.get("fixed_base", True)),
+        ),
+        scene_composition=SceneCompositionConfig(
+            fixed_base=bool(scene_composition.get("fixed_base", True)),
         ),
         telemetry=TelemetryConfig(
             enabled=bool(telemetry.get("enabled", False)),

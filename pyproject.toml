@@ -11,6 +11,7 @@ dependencies = [
   "dm-control>=1.0.20",
   "grpcio>=1.78",
   "grpcio-tools>=1.78",
+  "loguru>=0.7",
   "mujoco>=3.0",
   "numpy>=1.24",
   "protobuf>=4.25",

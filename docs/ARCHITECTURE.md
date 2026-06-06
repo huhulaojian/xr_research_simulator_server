@@ -154,9 +154,9 @@ Runtime responsibilities:
 - step the environment once when called by the engine
 - extract robot joint state, object poses, contacts, and task-facing frame data
 
-Direct native MuJoCo stepping should be treated only as a temporary compatibility
-escape hatch while dependency versions are being fixed. It should not become the
-main simulator architecture or the visualization path.
+Direct native MuJoCo stepping is intentionally not a supported runtime path.
+Dependency incompatibilities should fail clearly instead of creating a second
+task hook and visualization path.
 
 ## Visualization
 
@@ -364,7 +364,5 @@ configured default scene required at startup.
   include/meshdir behavior needs more validation.
 - `RosBridge` currently publishes `/joint_states` but does not publish optional
   `/research/sim/state` or `/research/sim/event`.
-- object poses, contacts, and real task metrics are not implemented yet.
+- contacts are not implemented yet.
 - weak hold behavior for non-control joints is documented but not implemented.
-- `DmControlRuntime` can fall back to native MuJoCo because local dm_control and
-  mujoco package versions are incompatible.

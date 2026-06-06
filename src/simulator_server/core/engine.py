@@ -6,11 +6,14 @@ import threading
 from collections import deque
 from typing import Any
 
+from loguru import logger
+
 from simulator_server.config import AppConfig
 from simulator_server.control.command_buffer import CommandBuffer
 from simulator_server.core.events import SimulationEvent, utc_now_ms
 from simulator_server.runtime.base import SceneConfigState, SimulationFrame, SimulationRuntime
 from simulator_server.tasks.base import TaskAdapter
+from simulator_server.tasks.config import load_task_config
 from simulator_server.tasks.registry import create_task_adapter
 
 
@@ -31,6 +34,7 @@ class SimulationEngine:
         self._lock = threading.RLock()
         self._loop_task: asyncio.Task[None] | None = None
         self._events: deque[SimulationEvent] = deque(maxlen=1000)
+        self._scene_revision = 0
 
     async def start(self) -> None:
         if self._loop_task is None:
@@ -52,6 +56,8 @@ class SimulationEngine:
             self.active_task = task
             self.current_scene = scene
             self.latest_frame = None
+            self._scene_revision += 1
+            logger.info("Loaded task {} with robot {}", task_type, robot_type)
             return scene
 
     async def reset_trial(
@@ -79,11 +85,16 @@ class SimulationEngine:
     async def start_trial(self, trial_id: str) -> float:
         with self._lock:
             self.active_trial_id = trial_id
-            return self.runtime.start_trial(trial_id)
+            sim_time = self.runtime.start_trial(trial_id)
+            if self.active_task is not None:
+                self.active_task.start_trial(sim_time)
+            return sim_time
 
     async def stop_trial(self, trial_id: str, reason: str) -> float:
         with self._lock:
             sim_time = self.runtime.stop_trial(trial_id, reason)
+            if self.active_task is not None:
+                self.active_task.stop_trial(sim_time, reason)
             if trial_id == self.active_trial_id:
                 self.active_trial_id = ""
             return sim_time
@@ -106,6 +117,14 @@ class SimulationEngine:
     def reset_environment_sync(self):
         with self._lock:
             return self.runtime.reset_environment()
+
+    def scene_revision_sync(self) -> int:
+        with self._lock:
+            return self._scene_revision
+
+    def mark_scene_reloaded_sync(self) -> None:
+        with self._lock:
+            self._scene_revision += 1
 
     def step_action_sync(self, action):
         with self._lock:
@@ -179,4 +198,8 @@ class SimulationEngine:
         registry = self.config.tasks.get("registry") or {}
         if task_type not in registry:
             raise ValueError(f"Unknown task_type: {task_type}")
-        return registry[task_type] or {}
+        return load_task_config(
+            self.config.simulation.asset_root,
+            task_type,
+            registry[task_type],
+        )

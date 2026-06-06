@@ -72,12 +72,25 @@ class TaskAdapter(_DmControlTaskCompatibility):
 
     def reset(self, trial_context: dict[str, Any], random_seed: int) -> None:
         self._random = np.random.RandomState(random_seed)
-        self.task_state = TASK_RUNNING
+        self.task_state = TASK_NOT_STARTED
         self.task_payload = {
             "random_seed": random_seed,
             "trial_id": trial_context.get("trial_id", ""),
         }
         self._events.clear()
+
+    def start_trial(self, sim_time: float) -> None:
+        self.task_state = TASK_RUNNING
+        self.task_payload["started_sim_time"] = sim_time
+
+    def stop_trial(self, sim_time: float, reason: str) -> None:
+        if self.task_state not in {TASK_SUCCESS, TASK_FAILURE, TASK_TIMEOUT}:
+            self.task_state = TASK_ABORTED
+            self.task_payload["reason"] = reason
+            self.task_payload["stopped_sim_time"] = sim_time
+
+    def object_configs(self) -> list[dict[str, Any]]:
+        return list(self.task_config.get("objects", []))
 
     def get_observation(self, physics) -> dict[str, Any]:
         return {}

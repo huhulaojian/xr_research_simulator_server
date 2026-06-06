@@ -18,6 +18,16 @@ def require_ack(label: str, response) -> None:
         raise SystemExit(1)
 
 
+def print_scene(label: str, scene) -> None:
+    object_ids = [obj.object_id for obj in scene.objects]
+    print(
+        f"{label} Scene:",
+        f"scene_id={scene.scene_id}",
+        f"task_type={scene.task_type}",
+        f"objects={object_ids}",
+    )
+
+
 async def read_frames(stream, count: int, timeout_seconds: float) -> None:
     for _ in range(count):
         try:
@@ -54,6 +64,7 @@ async def run_trial(
         )
     )
     require_ack(f"{label} LoadTask", response)
+    print_scene(f"{label} LoadTask", response.scene_config)
 
     response = await client.ResetTrial(
         pb.ResetTrialRequest(
@@ -70,6 +81,7 @@ async def run_trial(
         )
     )
     require_ack(f"{label} ResetTrial", response)
+    print_scene(f"{label} ResetTrial", response.scene_config)
 
     response = await client.StartTrial(
         pb.StartTrialRequest(client_id="fake_sim_client", trial_id=trial_id)

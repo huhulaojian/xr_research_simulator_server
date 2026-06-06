@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import json
-import logging
 import time
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
 import numpy as np
+from loguru import logger
 
 from simulator_server.config import AppConfig
 from simulator_server.control.command import CommandBufferSnapshot
@@ -22,62 +23,6 @@ from simulator_server.runtime.base import (
     SimulationRuntime,
 )
 from simulator_server.tasks.base import TaskAdapter
-
-
-class NativeMujocoPhysics:
-    def __init__(self, model, data, mujoco_module):
-        self.model = model
-        self.data = data
-        self._mujoco = mujoco_module
-
-    @classmethod
-    def from_xml_path(cls, mjcf_path: Path):
-        import mujoco
-
-        model = mujoco.MjModel.from_xml_path(str(mjcf_path))
-        data = mujoco.MjData(model)
-        return cls(model, data, mujoco)
-
-    def step(self) -> None:
-        self._mujoco.mj_step(self.model, self.data)
-
-    def set_control(self, action) -> None:
-        self.data.ctrl[:] = action
-
-    def reset(self) -> None:
-        self._mujoco.mj_resetData(self.model, self.data)
-
-    def name2id(self, name: str, kind: str) -> int:
-        obj_type = {
-            "actuator": self._mujoco.mjtObj.mjOBJ_ACTUATOR,
-            "joint": self._mujoco.mjtObj.mjOBJ_JOINT,
-        }[kind]
-        object_id = self._mujoco.mj_name2id(self.model, obj_type, name)
-        if object_id < 0:
-            raise ValueError(f"Unknown MuJoCo {kind}: {name}")
-        return int(object_id)
-
-
-class NativeMujocoEnvironment:
-    """Compatibility wrapper for native MuJoCo while dm_control is version-blocked."""
-
-    def __init__(self, physics: NativeMujocoPhysics, task: TaskAdapter):
-        self.physics = physics
-        self.task = task
-
-    def reset(self) -> None:
-        self.physics.reset()
-        self.task.initialize_episode(self.physics)
-
-    def step(self, action) -> None:
-        self.task.before_step(action, self.physics)
-        self.physics.step()
-        self.task.after_step(self.physics)
-        self.task.get_reward(self.physics)
-        self.task.get_termination(self.physics)
-
-    def action_spec(self):
-        return self.task.action_spec(self.physics)
 
 
 class DmControlRuntime(SimulationRuntime):
@@ -102,7 +47,7 @@ class DmControlRuntime(SimulationRuntime):
         self._actuator_ids_by_joint: dict[str, int] = {}
 
     def load_task(self, robot_type: str, task_type: str, task: TaskAdapter) -> SceneConfigState:
-        task_config = self._task_config(task_type)
+        task_config = task.task_config
         mjcf_path = self._resolve_mjcf_path(task_config)
         self.task = task
 
@@ -112,10 +57,22 @@ class DmControlRuntime(SimulationRuntime):
             self.environment = self._build_environment(self.physics, task)
             self.environment.reset()
             scene = self._build_scene_config_from_physics(robot_type, task_type, task_config)
+            logger.info(
+                "Loaded task {} with robot {} from MJCF: {}",
+                task_type,
+                robot_type,
+                mjcf_path,
+            )
         else:
             self.physics = None
             self.environment = None
             scene = self._build_placeholder_scene_config(robot_type, task_type, task_config)
+            logger.info(
+                "Loaded task {} with robot {} with placeholder scene; MJCF not found: {}",
+                task_type,
+                robot_type,
+                mjcf_path,
+            )
 
         self.current_scene = scene
         return scene
@@ -186,39 +143,74 @@ class DmControlRuntime(SimulationRuntime):
             raise RuntimeError("Cannot reset before loading a dm_control environment")
         return self.environment.reset()
 
-    def _task_config(self, task_type: str) -> dict[str, Any]:
-        registry = (self.config.tasks.get("registry") or {})
-        if task_type not in registry:
-            raise ValueError(f"Unknown task_type: {task_type}")
-        return registry[task_type] or {}
-
     def _resolve_mjcf_path(self, task_config: dict[str, Any]) -> Path:
+        if task_config.get("scene_body_path"):
+            return self._compose_scene_mjcf(task_config)
         mjcf_path = Path(task_config.get("mjcf_path", ""))
         if mjcf_path.is_absolute():
             return mjcf_path
+        config_path = task_config.get("config_path")
+        if config_path:
+            candidate = (Path(config_path).parent / mjcf_path).resolve()
+            if candidate.exists():
+                return candidate
         return (self.config.simulation.asset_root.parent / mjcf_path).resolve()
+
+    def _compose_scene_mjcf(self, task_config: dict[str, Any]) -> Path:
+        robot_path = self.config.robot_asset.source
+        scene_body_path = self._resolve_task_relative_path(task_config, "scene_body_path")
+        robot_tree = ET.parse(robot_path)
+        scene_tree = ET.parse(scene_body_path)
+        robot_root = robot_tree.getroot()
+        scene_root = scene_tree.getroot()
+
+        robot_worldbody = robot_root.find("worldbody")
+        scene_worldbody = scene_root.find("worldbody")
+        if robot_worldbody is None:
+            raise ValueError(f"Robot MJCF has no worldbody: {robot_path}")
+        if scene_worldbody is None:
+            raise ValueError(f"Task scene body file has no worldbody: {scene_body_path}")
+
+        for body in list(scene_worldbody):
+            robot_worldbody.append(body)
+
+        robot_root.set("model", str(task_config.get("scene_id", "composed_task_scene")))
+        self._make_robot_meshdir_absolute(robot_root, robot_path)
+
+        output_dir = Path("/tmp/simulator_server_scenes")
+        output_dir.mkdir(parents=True, exist_ok=True)
+        output_path = output_dir / f"{task_config.get('task_type', 'task')}_scene.xml"
+        robot_tree.write(output_path, encoding="utf-8", xml_declaration=False)
+        return output_path
+
+    def _resolve_task_relative_path(self, task_config: dict[str, Any], key: str) -> Path:
+        value = Path(task_config[key])
+        if value.is_absolute():
+            return value
+        config_path = task_config.get("config_path")
+        if config_path:
+            return (Path(config_path).parent / value).resolve()
+        return (self.config.simulation.asset_root.parent / value).resolve()
+
+    @staticmethod
+    def _make_robot_meshdir_absolute(robot_root, robot_path: Path) -> None:
+        compiler = robot_root.find("compiler")
+        if compiler is None:
+            compiler = ET.Element("compiler")
+            robot_root.insert(0, compiler)
+        meshdir = Path(compiler.get("meshdir", ""))
+        if not meshdir.is_absolute():
+            meshdir = (robot_path.parent / meshdir).resolve()
+        compiler.set("meshdir", str(meshdir))
 
     @staticmethod
     def _load_physics(mjcf_path: Path):
         from dm_control import mujoco
 
-        try:
-            return mujoco.Physics.from_xml_path(str(mjcf_path))
-        except AttributeError as exc:
-            if "flex_bandwidth" not in str(exc):
-                raise
-            logging.warning(
-                "dm_control is incompatible with the installed mujoco package; "
-                "falling back to native mujoco runtime for %s",
-                mjcf_path,
-            )
-            return NativeMujocoPhysics.from_xml_path(mjcf_path)
+        return mujoco.Physics.from_xml_path(str(mjcf_path))
 
     @staticmethod
     def _build_environment(physics, task: TaskAdapter):
-        if isinstance(physics, NativeMujocoPhysics):
-            return NativeMujocoEnvironment(physics, task)
-
         from dm_control.rl import control
 
         return control.Environment(
@@ -289,7 +281,7 @@ class DmControlRuntime(SimulationRuntime):
                 joint_min=joint_min,
                 joint_max=joint_max,
             ),
-            objects=[],
+            objects=self._task_object_configs(),
         )
 
     def _build_placeholder_scene_config(
@@ -308,7 +300,8 @@ class DmControlRuntime(SimulationRuntime):
                 joint_min=[0.0] * len(self._control_joint_names),
                 joint_max=[0.0] * len(self._control_joint_names),
             ),
-            objects=[
+            objects=self._task_object_configs()
+            or [
                 ObjectConfigState(
                     object_id="placeholder_object",
                     semantic_type="task_object",
@@ -350,7 +343,50 @@ class DmControlRuntime(SimulationRuntime):
                 ObjectPoseState(object_id=obj.object_id, pose=obj.initial_pose)
                 for obj in self.current_scene.objects
             ]
-        return []
+        object_poses = []
+        for obj in self.current_scene.objects:
+            try:
+                body_id = self._name2id(obj.body_name, "body")
+            except ValueError:
+                object_poses.append(ObjectPoseState(object_id=obj.object_id, pose=obj.initial_pose))
+                continue
+            data = self.physics.data
+            position = tuple(float(v) for v in data.xpos[body_id])
+            quat_wxyz = [float(v) for v in data.xquat[body_id]]
+            rotation = (quat_wxyz[1], quat_wxyz[2], quat_wxyz[3], quat_wxyz[0])
+            object_poses.append(
+                ObjectPoseState(
+                    object_id=obj.object_id,
+                    pose=PoseState(position=position, rotation=rotation),
+                )
+            )
+        return object_poses
+
+    def _task_object_configs(self) -> list[ObjectConfigState]:
+        if self.task is None:
+            return []
+        objects = []
+        for obj in self.task.object_configs():
+            initial_pose = obj.get("initial_pose", {}) or {}
+            position = initial_pose.get("position", [0.0, 0.0, 0.0])
+            rotation = initial_pose.get("rotation", [0.0, 0.0, 0.0, 1.0])
+            objects.append(
+                ObjectConfigState(
+                    object_id=str(obj.get("object_id", "")),
+                    semantic_type=str(obj.get("semantic_type", "task_object")),
+                    body_name=str(obj.get("body_name", "")),
+                    initial_pose=PoseState(
+                        position=(float(position[0]), float(position[1]), float(position[2])),
+                        rotation=(
+                            float(rotation[0]),
+                            float(rotation[1]),
+                            float(rotation[2]),
+                            float(rotation[3]),
+                        ),
+                    ),
+                )
+            )
+        return objects
 
     def _sim_time(self) -> float:
         if self.physics is not None:

@@ -34,6 +34,8 @@ control:
   require_actuators: true
   actuator_joints: "control"
   uncontrolled_joint_behavior: "weak_hold"
+
+scene_composition:
   fixed_base: true
 
 teleop_server:
@@ -49,20 +51,10 @@ robot_asset:
 
 tasks:
   registry:
-    empty:
-      scene_id: "empty_robot_dm_control"
-      mjcf_path: "assets/robots/CASBOT02_7dof_with_Brainco/CASBOT02_ENCOS_7dof_shell_20251015.xml"
-      robot_only: true
-      fixed_base: true
-    pick_place:
-      scene_id: "pick_place_dm_control"
-      mjcf_path: "assets/tasks/pick_place/scene.xml"
-    push_t:
-      scene_id: "push_t_dm_control"
-      mjcf_path: "assets/tasks/push_t/scene.xml"
-    insert_block:
-      scene_id: "insert_block_dm_control"
-      mjcf_path: "assets/tasks/insert_block/scene.xml"
+    empty: {}
+    pick_place: {}
+    push_t: {}
+    insert_block: {}
 
 telemetry:
   enabled: false

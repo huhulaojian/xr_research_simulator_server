@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import asyncio
-import logging
+import sys
 import threading
 from dataclasses import dataclass
 
 import grpc
+from loguru import logger
 
 from simulator_server.config import load_config, parse_args
 from simulator_server.control.command_buffer import CommandBuffer
@@ -16,7 +17,7 @@ from simulator_server.robots.validation import validate_robot_asset
 from simulator_server.ros.bridge import RosBridge
 from simulator_server.runtime.dm_control_runtime import DmControlRuntime
 from simulator_server.services import ResearchSimulationServicer
-from simulator_server.tasks.registry import create_task_adapter
+from simulator_server.viewer import load_viewer_task, run_viewer
 
 
 @dataclass
@@ -52,57 +53,6 @@ def _build_components(args) -> AppComponents:
     return AppComponents(config, command_buffer, runtime, engine)
 
 
-def _load_viewer_task(args, engine: SimulationEngine) -> None:
-    task_config = (engine.config.tasks.get("registry") or {}).get(args.viewer_task)
-    if task_config is None:
-        raise ValueError(f"Unknown viewer task: {args.viewer_task}")
-    task = create_task_adapter(args.viewer_task, task_config)
-    scene = engine.runtime.load_task(args.viewer_robot_type, args.viewer_task, task)
-    engine.active_task = task
-    engine.current_scene = scene
-    engine.latest_frame = None
-
-
-class ViewerEnvironment:
-    def __init__(self, engine: SimulationEngine):
-        self.engine = engine
-
-    def reset(self):
-        return self.engine.reset_environment_sync()
-
-    def step(self, action):
-        return self.engine.step_action_sync(action)
-
-    def action_spec(self):
-        return self.engine.action_spec_sync()
-
-    def __getattr__(self, name):
-        environment = self.engine.runtime.environment
-        if environment is None:
-            raise AttributeError(name)
-        return getattr(environment, name)
-
-
-class CommandBufferPolicy:
-    def __init__(self, engine: SimulationEngine):
-        self.engine = engine
-
-    def __call__(self, _time_step):
-        return self.engine.action_from_latest_command_sync()
-
-
-def run_viewer(args, engine: SimulationEngine, load_task: bool = True) -> None:
-    from dm_control import viewer
-
-    if load_task:
-        _load_viewer_task(args, engine)
-    viewer.launch(
-        ViewerEnvironment(engine),
-        policy=CommandBufferPolicy(engine),
-        title=f"XR Research Simulator - {args.viewer_task}",
-    )
-
-
 async def serve(components: AppComponents, start_headless_driver: bool = True) -> None:
     config = components.config
     engine = components.engine
@@ -123,7 +73,7 @@ async def serve(components: AppComponents, start_headless_driver: bool = True) -
     server.add_insecure_port(address)
     try:
         await server.start()
-        logging.info("ResearchSimulationService listening on %s", address)
+        logger.info("ResearchSimulationService listening on {}", address)
         await server.wait_for_termination()
     finally:
         if ros_bridge is not None:
@@ -132,22 +82,40 @@ async def serve(components: AppComponents, start_headless_driver: bool = True) -
             await engine.stop()
 
 
+def configure_logging() -> None:
+    logger.remove()
+    logger.add(
+        sys.stderr,
+        level="INFO",
+        format="{time:YYYY-MM-DD HH:mm:ss.SSS} {level:<8} {message}",
+    )
+
+
 def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    configure_logging()
     args = parse_args()
     components = _build_components(args)
     if args.viewer_only:
-        run_viewer(args, components.engine)
+        run_viewer(
+            components.engine,
+            task_type=args.viewer_task,
+            robot_type=args.viewer_robot_type,
+        )
         return
     if args.viewer:
-        _load_viewer_task(args, components.engine)
+        load_viewer_task(components.engine, args.viewer_task, args.viewer_robot_type)
         server_thread = threading.Thread(
             target=lambda: asyncio.run(serve(components, start_headless_driver=False)),
             name="simulator-server",
             daemon=True,
         )
         server_thread.start()
-        run_viewer(args, components.engine, load_task=False)
+        run_viewer(
+            components.engine,
+            task_type=args.viewer_task,
+            robot_type=args.viewer_robot_type,
+            load_task=False,
+        )
         return
     asyncio.run(serve(components, start_headless_driver=True))
 

@@ -1,0 +1,3 @@
+scene_id: "empty_robot_dm_control"
+mjcf_path: "../../robots/CASBOT02_7dof_with_Brainco/CASBOT02_ENCOS_7dof_shell_20251015.xml"
+robot_only: true

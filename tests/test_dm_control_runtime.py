@@ -7,6 +7,7 @@ from simulator_server.config import (
     ControlConfig,
     RobotAssetConfig,
     RosConfig,
+    SceneCompositionConfig,
     ServerConfig,
     SimulationConfig,
     TelemetryConfig,
@@ -95,8 +96,8 @@ def _app_config(tmp_path: Path, robot_config: Path) -> AppConfig:
             require_actuators=True,
             actuator_joints="control",
             uncontrolled_joint_behavior="weak_hold",
-            fixed_base=True,
         ),
+        scene_composition=SceneCompositionConfig(fixed_base=True),
         telemetry=TelemetryConfig(enabled=False, event_address="localhost:50063"),
         tasks={"registry": {}},
     )
