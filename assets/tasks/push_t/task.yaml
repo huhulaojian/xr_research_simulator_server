@@ -1,0 +1,43 @@
+scene_id: "push_t_dm_control"
+scene_body_path: "scene.xml"
+time_limit_seconds: 120.0
+push_object_id: "push_t_object"
+push_object_body: "push_t_object"
+push_object_freejoint: "push_t_object_freejoint"
+table_plane_axes: ["x", "y"]
+yaw_axis: "z"
+target_pose:
+  position: [0.55, 0.05, 0.155]
+  yaw_degrees: 0.0
+initial_pose:
+  position: [0.35, -0.08, 0.155]
+initial_yaw_offset_degrees: 90.0
+position_tolerance_meters: 0.01
+yaw_tolerance_degrees: 5.0
+required_part_overlap_ratio: 0.75
+required_stable_seconds: 0.2
+velocity_threshold: 0.02
+parts:
+  horizontal:
+    local_center: [0.0, 0.0, 0.0]
+    size: [0.12, 0.04, 0.03]
+  vertical:
+    local_center: [0.0, -0.04, 0.0]
+    size: [0.04, 0.08, 0.03]
+target_parts:
+  horizontal:
+    center: [0.55, 0.05, 0.155]
+    size: [0.12, 0.04, 0.01]
+  vertical:
+    center: [0.55, 0.01, 0.155]
+    size: [0.04, 0.08, 0.01]
+failure_zone:
+  center: [0.55, -0.35, 0.155]
+  size: [0.8, 0.20, 0.08]
+objects:
+  - object_id: "push_t_object"
+    semantic_type: "task_object"
+    body_name: "push_t_object"
+    initial_pose:
+      position: [0.35, -0.08, 0.155]
+      rotation: [0.0, 0.0, 0.70710678, 0.70710678]

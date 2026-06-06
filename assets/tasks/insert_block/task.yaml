@@ -1,0 +1,26 @@
+scene_id: "insert_block_dm_control"
+scene_body_path: "scene.xml"
+time_limit_seconds: 120.0
+insert_object_id: "insert_block_object"
+insert_object_body: "insert_block_object"
+insert_object_size: [0.12, 0.04, 0.04]
+target_frame_body: "insert_block_target"
+insertion_axis: "x"
+insertion_sign: 1
+lateral_axis: "y"
+vertical_axis: "z"
+lateral_tolerance_meters: 0.01
+vertical_tolerance_meters: 0.01
+required_insertion_depth_meters: 0.06
+required_stable_seconds: 0.3
+velocity_threshold: 0.02
+failure_zone:
+  center: [0.55, -0.35, 0.16]
+  size: [0.8, 0.25, 0.12]
+objects:
+  - object_id: "insert_block_object"
+    semantic_type: "task_object"
+    body_name: "insert_block_object"
+    initial_pose:
+      position: [0.38, 0.0, 0.165]
+      rotation: [0.0, 0.0, 0.0, 1.0]

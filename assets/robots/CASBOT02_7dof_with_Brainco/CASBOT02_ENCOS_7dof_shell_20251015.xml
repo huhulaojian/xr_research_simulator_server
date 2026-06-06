@@ -459,22 +459,22 @@
     </body>
   </worldbody>
   <actuator>
-    <position name="left_shoulder_pitch_joint_position" joint="left_shoulder_pitch_joint" kp="80"/>
-    <position name="left_shoulder_roll_joint_position" joint="left_shoulder_roll_joint" kp="80"/>
-    <position name="left_shoulder_yaw_joint_position" joint="left_shoulder_yaw_joint" kp="80"/>
-    <position name="left_elbow_pitch_joint_position" joint="left_elbow_pitch_joint" kp="80"/>
-    <position name="left_wrist_yaw_joint_position" joint="left_wrist_yaw_joint" kp="80"/>
-    <position name="left_wrist_pitch_joint_position" joint="left_wrist_pitch_joint" kp="80"/>
-    <position name="left_wrist_roll_joint_position" joint="left_wrist_roll_joint" kp="80"/>
-    <position name="right_shoulder_pitch_joint_position" joint="right_shoulder_pitch_joint" kp="80"/>
-    <position name="right_shoulder_roll_joint_position" joint="right_shoulder_roll_joint" kp="80"/>
-    <position name="right_shoulder_yaw_joint_position" joint="right_shoulder_yaw_joint" kp="80"/>
-    <position name="right_elbow_pitch_joint_position" joint="right_elbow_pitch_joint" kp="80"/>
-    <position name="right_wrist_yaw_joint_position" joint="right_wrist_yaw_joint" kp="80"/>
-    <position name="right_wrist_pitch_joint_position" joint="right_wrist_pitch_joint" kp="80"/>
-    <position name="right_wrist_roll_joint_position" joint="right_wrist_roll_joint" kp="80"/>
-    <position name="head_yaw_joint_position" joint="head_yaw_joint" kp="80"/>
-    <position name="head_pitch_joint_position" joint="head_pitch_joint" kp="80"/>
+    <position name="left_shoulder_pitch_joint_position" joint="left_shoulder_pitch_joint" kp="150"/>
+    <position name="left_shoulder_roll_joint_position" joint="left_shoulder_roll_joint" kp="150"/>
+    <position name="left_shoulder_yaw_joint_position" joint="left_shoulder_yaw_joint" kp="150"/>
+    <position name="left_elbow_pitch_joint_position" joint="left_elbow_pitch_joint" kp="150"/>
+    <position name="left_wrist_yaw_joint_position" joint="left_wrist_yaw_joint" kp="150"/>
+    <position name="left_wrist_pitch_joint_position" joint="left_wrist_pitch_joint" kp="150"/>
+    <position name="left_wrist_roll_joint_position" joint="left_wrist_roll_joint" kp="150"/>
+    <position name="right_shoulder_pitch_joint_position" joint="right_shoulder_pitch_joint" kp="150"/>
+    <position name="right_shoulder_roll_joint_position" joint="right_shoulder_roll_joint" kp="150"/>
+    <position name="right_shoulder_yaw_joint_position" joint="right_shoulder_yaw_joint" kp="150"/>
+    <position name="right_elbow_pitch_joint_position" joint="right_elbow_pitch_joint" kp="150"/>
+    <position name="right_wrist_yaw_joint_position" joint="right_wrist_yaw_joint" kp="150"/>
+    <position name="right_wrist_pitch_joint_position" joint="right_wrist_pitch_joint" kp="150"/>
+    <position name="right_wrist_roll_joint_position" joint="right_wrist_roll_joint" kp="150"/>
+    <position name="head_yaw_joint_position" joint="head_yaw_joint" kp="150"/>
+    <position name="head_pitch_joint_position" joint="head_pitch_joint" kp="150"/>
     <position name="left_thumb_metacarpal_joint_position" joint="left_thumb_metacarpal_joint" kp="80"/>
     <position name="left_thumb_proximal_joint_position" joint="left_thumb_proximal_joint" kp="80"/>
     <position name="left_thumb_distal_joint_position" joint="left_thumb_distal_joint" kp="80"/>

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 
 
 @dataclass(frozen=True)
@@ -65,3 +66,34 @@ def axes_from_names(names: list[str] | tuple[str, str]) -> tuple[int, int]:
         return (index_by_name[names[0]], index_by_name[names[1]])
     except KeyError as exc:
         raise ValueError(f"Unknown axis name: {exc.args[0]}") from exc
+
+
+def axis_from_name(name: str) -> int:
+    index_by_name = {"x": 0, "y": 1, "z": 2}
+    try:
+        return index_by_name[name]
+    except KeyError as exc:
+        raise ValueError(f"Unknown axis name: {name}") from exc
+
+
+def vector3(value) -> tuple[float, float, float]:
+    if len(value) != 3:
+        raise ValueError("Expected a 3D vector")
+    return (float(value[0]), float(value[1]), float(value[2]))
+
+
+def wrap_degrees(angle_degrees: float) -> float:
+    return (angle_degrees + 180.0) % 360.0 - 180.0
+
+
+def rotate_xy(
+    vector: tuple[float, float, float],
+    yaw_radians: float,
+) -> tuple[float, float, float]:
+    cos_yaw = math.cos(yaw_radians)
+    sin_yaw = math.sin(yaw_radians)
+    return (
+        vector[0] * cos_yaw - vector[1] * sin_yaw,
+        vector[0] * sin_yaw + vector[1] * cos_yaw,
+        vector[2],
+    )
