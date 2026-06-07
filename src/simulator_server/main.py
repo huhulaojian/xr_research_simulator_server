@@ -31,11 +31,12 @@ class AppComponents:
 def _load_and_validate_config(args):
     config = load_config(args.config)
     teleop_robot_config = load_teleop_robot_config(config.teleop_server)
-    validate_robot_asset(
-        config.robot_asset.source,
-        teleop_robot_config.control_joint_names,
-        require_actuators=config.control.require_actuators,
-    )
+    for robot_asset in config.robot_assets.values():
+        validate_robot_asset(
+            robot_asset.source,
+            teleop_robot_config.control_joint_names,
+            require_actuators=config.control.require_actuators,
+        )
     return config, teleop_robot_config
 
 

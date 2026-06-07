@@ -45,8 +45,10 @@ class DmControlRuntime(SimulationRuntime):
             config.teleop_server
         ).control_joint_names
         self._actuator_ids_by_joint: dict[str, int] = {}
+        self._current_robot_type = ""
 
     def load_task(self, robot_type: str, task_type: str, task: TaskAdapter) -> SceneConfigState:
+        self._current_robot_type = robot_type
         task_config = task.task_config
         mjcf_path = self._resolve_mjcf_path(task_config)
         self.task = task
@@ -146,6 +148,8 @@ class DmControlRuntime(SimulationRuntime):
     def _resolve_mjcf_path(self, task_config: dict[str, Any]) -> Path:
         if task_config.get("scene_body_path"):
             return self._compose_scene_mjcf(task_config)
+        if not task_config.get("mjcf_path"):
+            return self._robot_asset(self._current_robot_type).source
         mjcf_path = Path(task_config.get("mjcf_path", ""))
         if mjcf_path.is_absolute():
             return mjcf_path
@@ -157,7 +161,8 @@ class DmControlRuntime(SimulationRuntime):
         return (self.config.simulation.asset_root.parent / mjcf_path).resolve()
 
     def _compose_scene_mjcf(self, task_config: dict[str, Any]) -> Path:
-        robot_path = self.config.robot_asset.source
+        robot_asset = self._robot_asset(self._current_robot_type)
+        robot_path = robot_asset.source
         scene_body_path = self._resolve_task_relative_path(task_config, "scene_body_path")
         robot_tree = ET.parse(robot_path)
         scene_tree = ET.parse(scene_body_path)
@@ -179,9 +184,20 @@ class DmControlRuntime(SimulationRuntime):
 
         output_dir = Path("/tmp/simulator_server_scenes")
         output_dir.mkdir(parents=True, exist_ok=True)
-        output_path = output_dir / f"{task_config.get('task_type', 'task')}_scene.xml"
+        output_path = output_dir / (
+            f"{self._current_robot_type}_{task_config.get('task_type', 'task')}_scene.xml"
+        )
         robot_tree.write(output_path, encoding="utf-8", xml_declaration=False)
         return output_path
+
+    def _robot_asset(self, robot_type: str):
+        try:
+            return self.config.robot_assets[robot_type]
+        except KeyError as exc:
+            known = ", ".join(sorted(self.config.robot_assets))
+            raise ValueError(
+                f"Unknown robot_type: {robot_type}. Configured robot types: {known}"
+            ) from exc
 
     def _resolve_task_relative_path(self, task_config: dict[str, Any], key: str) -> Path:
         value = Path(task_config[key])

@@ -465,23 +465,26 @@ The reason should be read from `payload_json.reason` when present.
 
 ## Implementation Status and Order
 
-Completed first-stage foundations:
+Completed foundations:
 
-- `empty` task adapter skeleton.
-- `TaskAdapter` base class.
+- `empty` task adapter.
+- `TaskAdapter` base class, now subclassing dm_control's `Task`.
 - `SimulationEngine` task event queue.
 - gRPC `StreamTaskEvents` reads from the engine event queue.
 - ROS2 robot control bridge foundation for `/switch_teleoperation`, `/joint_data`, and `/joint_states`.
+- task-local `task.yaml` configuration files under `assets/tasks/<task_type>/`.
+- robot asset selection by `LoadTask(robot_type, task_type)` through `robot_assets[robot_type]`.
+- viewer scene reload on gRPC `LoadTask`.
+- first server-side adapters and scene fragments for `pick_place`, `push_t`, and `insert_block`.
 
 Recommended next order:
 
 1. Validate robot ROS2 control end-to-end with `empty`.
-2. Implement `PickPlaceTaskAdapter`.
-3. Add Unity handling for `SimulationStateFrame.task_metrics`.
-4. Implement `PushTTaskAdapter`.
-5. Implement `InsertBlockTaskAdapter`.
-6. Add Unity `StreamTaskEvents` consumption for richer UI/event handling.
-7. Add optional ROS2 `/research/sim/event` publication from the engine event queue.
+2. Tune the `pick_place`, `push_t`, and `insert_block` scene geometry in the dm_control viewer.
+3. Validate task state transitions end-to-end through Unity using `SimulationStateFrame.task_metrics`.
+4. Add Unity `StreamTaskEvents` consumption for richer UI/event handling.
+5. Add optional ROS2 `/research/sim/event` publication from the engine event queue.
+6. Add contact extraction and semantic contact IDs when task logic needs release/contact conditions.
 
 ## Risks and Checks
 

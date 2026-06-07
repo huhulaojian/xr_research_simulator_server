@@ -61,6 +61,7 @@ class RobotAssetConfig:
     source: Path
     upstream_reference: Path
     actuator_mode: str
+    robot_type: str = ""
 
 
 @dataclass(frozen=True)
@@ -90,6 +91,7 @@ class AppConfig:
     scene_composition: SceneCompositionConfig
     telemetry: TelemetryConfig
     tasks: dict[str, Any]
+    robot_assets: dict[str, RobotAssetConfig]
 
 
 def load_config(path: str | Path) -> AppConfig:
@@ -104,6 +106,7 @@ def load_config(path: str | Path) -> AppConfig:
     scene_composition = data.get("scene_composition", {}) or {}
     teleop_server = data.get("teleop_server", {}) or {}
     robot_asset = data.get("robot_asset", {}) or {}
+    robot_assets_data = data.get("robot_assets", {}) or {}
     telemetry = data.get("telemetry", {}) or {}
     tasks = data.get("tasks", {}) or {}
 
@@ -119,13 +122,24 @@ def load_config(path: str | Path) -> AppConfig:
     if not teleop_robot_config.is_absolute():
         teleop_robot_config = (teleop_root / teleop_robot_config).resolve()
 
-    robot_asset_source = Path(robot_asset.get("source", "assets/robots/robot.xml"))
-    if not robot_asset_source.is_absolute():
-        robot_asset_source = (config_path.parent.parent / robot_asset_source).resolve()
-
-    upstream_reference = Path(robot_asset.get("upstream_reference", ""))
-    if upstream_reference and not upstream_reference.is_absolute():
-        upstream_reference = (teleop_root / upstream_reference).resolve()
+    default_robot_asset = _robot_asset_config(
+        robot_asset,
+        config_path=config_path,
+        teleop_root=teleop_root,
+        default_robot_type=robot_asset.get("robot_type", "CASBOT_02_7DA"),
+    )
+    robot_assets = {
+        default_robot_asset.robot_type: default_robot_asset,
+    }
+    for robot_type, value in robot_assets_data.items():
+        if not isinstance(value, dict):
+            raise ValueError(f"robot_assets.{robot_type} must be a mapping")
+        robot_assets[robot_type] = _robot_asset_config(
+            value,
+            config_path=config_path,
+            teleop_root=teleop_root,
+            default_robot_type=robot_type,
+        )
 
     return AppConfig(
         server=ServerConfig(
@@ -170,9 +184,10 @@ def load_config(path: str | Path) -> AppConfig:
             ),
         ),
         robot_asset=RobotAssetConfig(
-            source=robot_asset_source,
-            upstream_reference=upstream_reference,
-            actuator_mode=robot_asset.get("actuator_mode", "position"),
+            source=default_robot_asset.source,
+            upstream_reference=default_robot_asset.upstream_reference,
+            actuator_mode=default_robot_asset.actuator_mode,
+            robot_type=default_robot_asset.robot_type,
         ),
         control=ControlConfig(
             mode=control.get("mode", "position"),
@@ -191,6 +206,30 @@ def load_config(path: str | Path) -> AppConfig:
             event_address=telemetry.get("event_address", "localhost:50063"),
         ),
         tasks=tasks,
+        robot_assets=robot_assets,
+    )
+
+
+def _robot_asset_config(
+    data: dict[str, Any],
+    *,
+    config_path: Path,
+    teleop_root: Path,
+    default_robot_type: str,
+) -> RobotAssetConfig:
+    source = Path(data.get("source", "assets/robots/robot.xml"))
+    if not source.is_absolute():
+        source = (config_path.parent.parent / source).resolve()
+
+    upstream_reference = Path(data.get("upstream_reference", ""))
+    if upstream_reference and not upstream_reference.is_absolute():
+        upstream_reference = (teleop_root / upstream_reference).resolve()
+
+    return RobotAssetConfig(
+        source=source,
+        upstream_reference=upstream_reference,
+        actuator_mode=data.get("actuator_mode", "position"),
+        robot_type=data.get("robot_type", default_robot_type),
     )
 
 
@@ -218,7 +257,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--viewer-robot-type",
-        default="c02_7dof",
+        default="CASBOT_02_7DA",
         help="Robot type label to use when --viewer or --viewer-only is set.",
     )
     return parser.parse_args()

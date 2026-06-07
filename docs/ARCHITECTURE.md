@@ -186,7 +186,7 @@ gRPC, ROS2, or generic runtime code.
 
 Task-specific success/failure rules are documented in [Research Task Specifications](TASKS.md).
 
-Task adapters should subclass or wrap dm_control's task abstraction and own:
+Task adapters subclass dm_control's task abstraction and own:
 
 - scene selection
 - reset randomization
@@ -227,7 +227,8 @@ transitions after receiving task state frames or events.
 
 ## Robot Assets
 
-SimulatorServer owns its robot asset copy:
+SimulatorServer owns robot asset copies keyed by `robot_type`. The current
+configured default is:
 
 ```text
 assets/robots/CASBOT02_7dof_with_Brainco/
@@ -249,6 +250,11 @@ The simulator-owned copy intentionally differs from TeleopServer assets:
 TeleopServer does not need MuJoCo actuators, so actuator edits should stay in
 the simulator-owned copy. `scripts/patch_robot_actuators.py` can regenerate the
 position actuator block from TeleopServer robot config.
+
+`LoadTask(robot_type, task_type)` selects the robot MJCF from
+`AppConfig.robot_assets[robot_type]`. Unknown robot types fail the load request
+instead of silently using the default C02 asset. Object task scenes are composed
+into the selected robot MJCF before `dm_control` loading.
 
 ## Empty Task
 

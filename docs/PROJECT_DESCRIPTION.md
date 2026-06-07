@@ -107,7 +107,7 @@ tasks/
 
 `CommandBuffer` is independent from both ROS2 and MuJoCo. ROS2 writes named `/joint_data` commands into it, the buffer validates names/lengths/jumps/staleness, and the engine reads the latest accepted target during stepping.
 
-`TaskAdapter` should align with dm_control's task model. It can subclass or wrap a dm_control task, but its lifecycle should be driven by dm_control `Environment.step(action)` rather than by a hand-written hook sequence in gRPC or ROS code. Task-specific reset randomization, metrics, success/failure checks, rewards/termination, and event emission should stay in the task layer.
+`TaskAdapter` subclasses dm_control's task model, and its lifecycle is driven by dm_control `Environment.step(action)` rather than by a hand-written hook sequence in gRPC or ROS code. Task-specific reset randomization, metrics, success/failure checks, rewards/termination, and event emission should stay in the task layer.
 
 The simulator should run its own fixed-rate physics loop. `StartTrial` and `StopTrial` control trial attribution and Unity-facing trial lifecycle, not whether physics exists or steps. gRPC state streaming should read the latest simulation frame rather than being the only driver of simulation stepping.
 
@@ -287,19 +287,30 @@ This simulator may record local debug traces later, but the canonical experiment
 
 If simulator events need to be preserved in the shared research record, this server should publish ROS2 observation topics and let the telemetry server subscribe passively.
 
-## Near-Term Milestones
+## Current Milestones
 
-1. Generate Python gRPC code from `protos/research_simulation.proto`.
-2. Run the fake simulation client against the server.
-3. Copy the TeleopServer robot asset into this repository.
+Completed:
+
+1. Generate and commit Python gRPC code from `protos/research_simulation.proto`.
+2. Provide a fake simulation client for load/reset/start/stream/stop smoke checks.
+3. Copy the TeleopServer C02 robot asset into this repository.
 4. Add simulator-owned position actuators to the copied robot MJCF.
 5. Implement the `empty` robot-only task.
-6. Add ROS2 bridge for `/switch_teleoperation`, `/joint_data`, and `/joint_states`.
+6. Add ROS2 bridge foundations for `/switch_teleoperation`, `/joint_data`, and `/joint_states`.
 7. Drive MuJoCo actuators from `/joint_data.position` with target jump limiting.
-8. Add a real MJCF scene for one object task, preferably `pick_place`.
-9. Populate `SceneConfig.objects` from MuJoCo body names.
-10. Stream object poses and robot qpos/qvel from `dm_control`.
-11. Add task metrics and task events.
+8. Select robot MJCF assets by `LoadTask(robot_type, task_type)`.
+9. Compose task scene bodies into the selected robot MJCF.
+10. Populate `SceneConfig.objects` and stream object poses from MuJoCo body names.
+11. Add first-pass `pick_place`, `push_t`, and `insert_block` task adapters, metrics, and task events.
+12. Support dm_control viewer scene reload on gRPC `LoadTask`.
+
+Next:
+
+1. Tune task scene geometry through the dm_control viewer.
+2. Validate task state transitions end-to-end from Unity.
+3. Add Unity consumption of `SimulationStateFrame.task_metrics` and `StreamTaskEvents`.
+4. Add optional ROS2 publishers for `/research/sim/state` and `/research/sim/event`.
+5. Add contact extraction and semantic contact IDs.
 
 ## Future Extensions
 

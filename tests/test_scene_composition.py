@@ -49,6 +49,7 @@ def test_runtime_composes_task_bodies_with_robot_mjcf(tmp_path: Path):
     robot_config.write_text("control_joint_names: [joint_a]\n", encoding="utf-8")
 
     runtime = DmControlRuntime(_app_config(tmp_path, robot_config, robot_xml))
+    runtime._current_robot_type = "test_robot"
     composed_path = runtime._resolve_mjcf_path(
         {
             "task_type": "pick_place",
@@ -116,4 +117,12 @@ def _app_config(tmp_path: Path, robot_config: Path, robot_xml: Path) -> AppConfi
         scene_composition=SceneCompositionConfig(fixed_base=True),
         telemetry=TelemetryConfig(enabled=False, event_address="localhost:50063"),
         tasks={"registry": {}},
+        robot_assets={
+            "test_robot": RobotAssetConfig(
+                source=robot_xml,
+                upstream_reference=robot_xml,
+                actuator_mode="position",
+                robot_type="test_robot",
+            )
+        },
     )

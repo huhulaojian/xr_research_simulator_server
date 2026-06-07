@@ -72,7 +72,7 @@ These topics are optional and best treated as fire-and-forget data taps. The sim
 
 Robot assets and joint names should stay aligned with TeleopServer, but the simulator owns its local asset copy because it needs actuator definitions that TeleopServer does not use.
 
-Simulator-owned robot asset:
+Simulator-owned default robot asset:
 
 ```text
 assets/robots/CASBOT02_7dof_with_Brainco/CASBOT02_ENCOS_7dof_shell_20251015.xml
@@ -93,9 +93,17 @@ Default MuJoCo model:
 
 SimulatorServer should use TeleopServer's `control_joint_names` ordering for `/joint_data`, `/joint_states`, and `SceneConfig.robot_config.joint_names`. A mismatch should be treated as a configuration error.
 
+`LoadTask(robot_type, task_type)` selects the robot MJCF from
+`robot_assets[robot_type]` in `configs/simulator_server.yaml`. The legacy
+`robot_asset` block is retained as the default robot asset and is also
+registered under its configured `robot_type`.
+
 The simulator-owned robot copy uses a fixed base for the first implementation. Position actuators should be added for `control_joint_names`; other movable joints should use weak hold behavior.
 
-The first `empty` task implementation loads the fixed-base simulator robot asset directly. `assets/tasks/empty/scene.xml` exists as the future task-scene composition point once MuJoCo include/meshdir behavior is validated. Use `empty` first to validate ROS2 `/joint_data` to MuJoCo actuator control before adding object tasks such as `pick_place`.
+The `empty` task loads the robot asset selected by `robot_type` directly. Object
+tasks compose their task bodies into the selected robot MJCF before loading.
+Use `empty` first to validate ROS2 `/joint_data` to MuJoCo actuator control
+before adding object tasks such as `pick_place`.
 
 ## Internal Architecture
 
@@ -267,6 +275,6 @@ terminal first.
 
 ## Current Status
 
-This is an early implementation skeleton. It includes the gRPC service surface, generated protocol code, `SimulationEngine` fixed-loop ownership, `CommandBuffer`, task adapter interfaces, robot config validation, a `dm_control` runtime path, simulator-owned robot assets with position actuators, ROS2 bridge basics, and project documentation. End-to-end ROS2/gRPC smoke testing, optional research observation topics, and real object task adapters are the next implementation layer.
+This is an early implementation with the gRPC service surface, generated protocol code, `SimulationEngine` fixed-loop ownership, `CommandBuffer`, dm_control `TaskAdapter` subclasses, robot config validation, robot assets selected by `robot_type`, a `dm_control` runtime path, simulator-owned robot assets with position actuators, ROS2 bridge basics, viewer scene reload on `LoadTask`, and first-pass `pick_place`, `push_t`, and `insert_block` task scenes/adapters. Unity-side task-metric handling, optional research observation topics, contact extraction, and task geometry tuning are the next implementation layer.
 
 See [Experiment Architecture and Call Flow](docs/EXPERIMENT_FLOW.md) for the target three-service orchestration model.

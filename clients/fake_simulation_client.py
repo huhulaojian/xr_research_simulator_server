@@ -113,7 +113,7 @@ async def run_trial(
 async def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--address", default="localhost:50062")
-    parser.add_argument("--robot-type", default="c02_7dof")
+    parser.add_argument("--robot-type", default="CASBOT_02_7DA")
     parser.add_argument("--task-type", default="empty")
     parser.add_argument("--second-load", action="store_true")
     parser.add_argument("--second-robot-type", default="")
