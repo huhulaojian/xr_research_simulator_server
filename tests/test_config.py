@@ -15,6 +15,12 @@ def test_robot_assets_are_keyed_by_robot_type():
     assert config.robot_assets["CASBOT_02_7DA"].source == config.robot_asset.source
 
 
+def test_robot_base_offset_lives_on_robot_asset_config():
+    config = load_config("configs/simulator_server.yaml")
+
+    assert config.robot_assets["CASBOT_02_7DA"].base_offset == (0.0, 0.0, 0.88)
+
+
 def test_unknown_robot_type_is_rejected():
     config = load_config("configs/simulator_server.yaml")
     runtime = DmControlRuntime(config)

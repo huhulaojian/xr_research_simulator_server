@@ -25,6 +25,14 @@ from simulator_server.runtime.base import (
 from simulator_server.tasks.base import TaskAdapter
 
 
+_GROUND_GEOM_ATTRIBUTES = {
+    "name": "ground",
+    "type": "plane",
+    "size": "3 3 .01",
+    "material": "grid",
+}
+
+
 class DmControlRuntime(SimulationRuntime):
     """dm_control-backed runtime.
 
@@ -149,16 +157,33 @@ class DmControlRuntime(SimulationRuntime):
         if task_config.get("scene_body_path"):
             return self._compose_scene_mjcf(task_config)
         if not task_config.get("mjcf_path"):
-            return self._robot_asset(self._current_robot_type).source
+            robot_asset = self._robot_asset(self._current_robot_type)
+            return self._prepare_mjcf_with_ground(
+                robot_asset.source,
+                task_config.get("task_type", "robot"),
+                robot_asset.base_offset,
+            )
         mjcf_path = Path(task_config.get("mjcf_path", ""))
         if mjcf_path.is_absolute():
-            return mjcf_path
+            return self._prepare_mjcf_with_ground(
+                mjcf_path,
+                task_config.get("task_type", "task"),
+                (0.0, 0.0, 0.0),
+            )
         config_path = task_config.get("config_path")
         if config_path:
             candidate = (Path(config_path).parent / mjcf_path).resolve()
             if candidate.exists():
-                return candidate
-        return (self.config.simulation.asset_root.parent / mjcf_path).resolve()
+                return self._prepare_mjcf_with_ground(
+                    candidate,
+                    task_config.get("task_type", "task"),
+                    (0.0, 0.0, 0.0),
+                )
+        return self._prepare_mjcf_with_ground(
+            (self.config.simulation.asset_root.parent / mjcf_path).resolve(),
+            task_config.get("task_type", "task"),
+            (0.0, 0.0, 0.0),
+        )
 
     def _compose_scene_mjcf(self, task_config: dict[str, Any]) -> Path:
         robot_asset = self._robot_asset(self._current_robot_type)
@@ -176,11 +201,14 @@ class DmControlRuntime(SimulationRuntime):
         if scene_worldbody is None:
             raise ValueError(f"Task scene body file has no worldbody: {scene_body_path}")
 
+        if robot_asset.base_offset != (0.0, 0.0, 0.0):
+            self._offset_worldbody_bodies(robot_worldbody, robot_asset.base_offset)
         for body in list(scene_worldbody):
             robot_worldbody.append(body)
 
         robot_root.set("model", str(task_config.get("scene_id", "composed_task_scene")))
         self._make_robot_meshdir_absolute(robot_root, robot_path)
+        self._ensure_ground_plane(robot_root)
 
         output_dir = Path("/tmp/simulator_server_scenes")
         output_dir.mkdir(parents=True, exist_ok=True)
@@ -188,6 +216,28 @@ class DmControlRuntime(SimulationRuntime):
             f"{self._current_robot_type}_{task_config.get('task_type', 'task')}_scene.xml"
         )
         robot_tree.write(output_path, encoding="utf-8", xml_declaration=False)
+        return output_path
+
+    def _prepare_mjcf_with_ground(
+        self,
+        mjcf_path: Path,
+        task_type: str,
+        robot_base_offset: tuple[float, float, float],
+    ) -> Path:
+        tree = ET.parse(mjcf_path)
+        root = tree.getroot()
+        worldbody = root.find("worldbody")
+        if worldbody is None:
+            raise ValueError(f"MJCF has no worldbody: {mjcf_path}")
+        if robot_base_offset != (0.0, 0.0, 0.0):
+            self._offset_worldbody_bodies(worldbody, robot_base_offset)
+        self._make_robot_meshdir_absolute(root, mjcf_path)
+        self._ensure_ground_plane(root)
+
+        output_dir = Path("/tmp/simulator_server_scenes")
+        output_dir.mkdir(parents=True, exist_ok=True)
+        output_path = output_dir / f"{self._current_robot_type}_{task_type}_ground.xml"
+        tree.write(output_path, encoding="utf-8", xml_declaration=False)
         return output_path
 
     def _robot_asset(self, robot_type: str):
@@ -218,6 +268,76 @@ class DmControlRuntime(SimulationRuntime):
         if not meshdir.is_absolute():
             meshdir = (robot_path.parent / meshdir).resolve()
         compiler.set("meshdir", str(meshdir))
+
+    @staticmethod
+    def _offset_body(body, offset: tuple[float, float, float]) -> None:
+        raw_pos = body.get("pos", "0 0 0").split()
+        pos = [0.0, 0.0, 0.0]
+        for index, value in enumerate(raw_pos[:3]):
+            pos[index] = float(value)
+        pos = [pos[index] + offset[index] for index in range(3)]
+        body.set("pos", " ".join(f"{value:.10g}" for value in pos))
+
+    @staticmethod
+    def _offset_worldbody_bodies(worldbody, offset: tuple[float, float, float]) -> None:
+        for child in list(worldbody):
+            if child.tag == "body":
+                DmControlRuntime._offset_body(child, offset)
+
+    @staticmethod
+    def _ensure_ground_plane(root) -> None:
+        worldbody = root.find("worldbody")
+        if worldbody is None:
+            raise ValueError("MJCF has no worldbody")
+        DmControlRuntime._ensure_ground_assets(root)
+        for geom in worldbody.iter("geom"):
+            if geom.get("name") == "ground":
+                geom.attrib.update(_GROUND_GEOM_ATTRIBUTES)
+                return
+        for geom in worldbody.iter("geom"):
+            if geom.get("type") == "plane":
+                geom.attrib.update(_GROUND_GEOM_ATTRIBUTES)
+                return
+        ground = ET.Element("geom", _GROUND_GEOM_ATTRIBUTES)
+        worldbody.insert(0, ground)
+
+    @staticmethod
+    def _ensure_ground_assets(root) -> None:
+        asset = root.find("asset")
+        if asset is None:
+            asset = ET.Element("asset")
+            insert_index = 0
+            compiler = root.find("compiler")
+            if compiler is not None:
+                children = list(root)
+                insert_index = children.index(compiler) + 1
+            root.insert(insert_index, asset)
+        _ensure_asset_child(
+            asset,
+            "texture",
+            "grid",
+            {
+                "name": "grid",
+                "type": "2d",
+                "builtin": "checker",
+                "width": "512",
+                "height": "512",
+                "rgb1": ".1 .2 .3",
+                "rgb2": ".2 .3 .4",
+            },
+        )
+        _ensure_asset_child(
+            asset,
+            "material",
+            "grid",
+            {
+                "name": "grid",
+                "texture": "grid",
+                "texrepeat": "1 1",
+                "texuniform": "true",
+                "reflectance": ".2",
+            },
+        )
 
     @staticmethod
     def _load_physics(mjcf_path: Path):
@@ -414,3 +534,11 @@ class DmControlRuntime(SimulationRuntime):
 
 def payload_json(payload: dict[str, Any]) -> str:
     return json.dumps(payload, ensure_ascii=True, sort_keys=True)
+
+
+def _ensure_asset_child(asset, tag: str, name: str, attributes: dict[str, str]) -> None:
+    for child in asset.findall(tag):
+        if child.get("name") == name:
+            child.attrib.update(attributes)
+            return
+    asset.append(ET.Element(tag, attributes))

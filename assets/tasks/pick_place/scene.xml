@@ -1,13 +1,13 @@
 <mujoco model="pick_place_scene_bodies">
   <worldbody>
-    <body name="pick_place_table" pos="0.55 0 0.1">
+    <body name="pick_place_table" pos="0.55 0 0.98">
       <geom name="pick_place_table_geom"
             type="box"
             size="0.35 0.35 0.04"
             rgba="0.45 0.45 0.45 1"/>
     </body>
 
-    <body name="pick_place_receiver" pos="0.4 0.1 0.14">
+    <body name="pick_place_receiver" pos="0.4 0.1 1.02">
       <geom name="pick_place_receiver_geom"
             type="box"
             size="0.08 0.08 0.005"
@@ -16,7 +16,7 @@
             rgba="0.1 0.7 0.2 0.35"/>
     </body>
 
-    <body name="pick_place_primary_object" pos="0.40 -0.1 0.16">
+    <body name="pick_place_primary_object" pos="0.40 -0.1 1.04">
       <freejoint name="pick_place_primary_object_freejoint"/>
       <geom name="pick_place_primary_object_geom"
             type="box"

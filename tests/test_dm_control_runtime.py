@@ -87,6 +87,7 @@ def _app_config(tmp_path: Path, robot_config: Path) -> AppConfig:
             source=tmp_path / "robot.xml",
             upstream_reference=tmp_path / "upstream.xml",
             actuator_mode="position",
+            base_offset=(0.0, 0.0, 0.0),
         ),
         control=ControlConfig(
             mode="position",
@@ -97,7 +98,9 @@ def _app_config(tmp_path: Path, robot_config: Path) -> AppConfig:
             actuator_joints="control",
             uncontrolled_joint_behavior="weak_hold",
         ),
-        scene_composition=SceneCompositionConfig(fixed_base=True),
+        scene_composition=SceneCompositionConfig(
+            fixed_base=True,
+        ),
         telemetry=TelemetryConfig(enabled=False, event_address="localhost:50063"),
         tasks={"registry": {}},
         robot_assets={
@@ -105,6 +108,7 @@ def _app_config(tmp_path: Path, robot_config: Path) -> AppConfig:
                 source=tmp_path / "robot.xml",
                 upstream_reference=tmp_path / "upstream.xml",
                 actuator_mode="position",
+                base_offset=(0.0, 0.0, 0.0),
                 robot_type="test_robot",
             )
         },

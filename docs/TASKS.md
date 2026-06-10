@@ -479,12 +479,28 @@ Completed foundations:
 
 Recommended next order:
 
-1. Validate robot ROS2 control end-to-end with `empty`.
+1. Done: validate robot ROS2 control end-to-end with `empty`.
 2. Tune the `pick_place`, `push_t`, and `insert_block` scene geometry in the dm_control viewer.
-3. Validate task state transitions end-to-end through Unity using `SimulationStateFrame.task_metrics`.
-4. Add Unity `StreamTaskEvents` consumption for richer UI/event handling.
-5. Add optional ROS2 `/research/sim/event` publication from the engine event queue.
-6. Add contact extraction and semantic contact IDs when task logic needs release/contact conditions.
+
+Current server-side tuning item:
+
+- Adjust robot base height through each `robot_assets.<robot_type>.base_offset`
+  in `configs/simulator_server.yaml`. This offset is robot-specific and is
+  applied only to the selected robot's top-level MJCF bodies. Task tables,
+  objects, goal zones, failure zones, and initial poses should be defined
+  directly in task XML/YAML world coordinates.
+
+TODO:
+
+1. Validate task state transitions end-to-end through Unity using
+   `SimulationStateFrame.task_metrics`.
+2. Add Unity `StreamTaskEvents` consumption for richer UI/event handling.
+3. Add optional ROS2 `/research/sim/state` and `/research/sim/event`
+   publication from the engine frame/event queues.
+4. Add contact extraction and semantic contact IDs when task logic needs
+   release/contact conditions.
+5. Implement weak hold behavior for non-control movable joints.
+6. Add per-task reset distributions/randomization.
 
 ## Risks and Checks
 

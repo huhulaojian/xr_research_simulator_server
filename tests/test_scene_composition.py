@@ -63,8 +63,54 @@ def test_runtime_composes_task_bodies_with_robot_mjcf(tmp_path: Path):
     body_names = [body.get("name") for body in root.find("worldbody").findall("body")]
     assert root.find("compiler").get("meshdir") == str((robot_dir / "meshes").resolve())
     assert "base_link" in body_names
+    base_link = root.find("worldbody").find("body[@name='base_link']")
+    table = root.find("worldbody").find("body[@name='pick_place_table']")
+    object_body = root.find("worldbody").find("body[@name='pick_place_primary_object']")
     assert "pick_place_table" in body_names
     assert "pick_place_primary_object" in body_names
+    assert base_link.get("pos") == "0 0 0.25"
+    assert table.get("pos") is None
+    assert object_body.get("pos") is None
+    ground = root.find("worldbody").find("geom[@name='ground']")
+    assert ground is not None
+    assert ground.get("type") == "plane"
+    assert ground.get("size") == "3 3 .01"
+    assert ground.get("material") == "grid"
+    asset = root.find("asset")
+    assert asset.find("texture[@name='grid']").get("builtin") == "checker"
+    assert asset.find("material[@name='grid']").get("texture") == "grid"
+
+
+def test_runtime_adds_ground_to_robot_only_mjcf(tmp_path: Path):
+    robot_dir = tmp_path / "robot"
+    robot_dir.mkdir()
+    robot_xml = robot_dir / "robot.xml"
+    robot_xml.write_text(
+        """
+<mujoco model="robot">
+  <compiler angle="radian" meshdir="meshes/"/>
+  <worldbody>
+    <body name="base_link"/>
+  </worldbody>
+</mujoco>
+""".strip(),
+        encoding="utf-8",
+    )
+    robot_config = tmp_path / "robot.yaml"
+    robot_config.write_text("control_joint_names: [joint_a]\n", encoding="utf-8")
+
+    runtime = DmControlRuntime(_app_config(tmp_path, robot_config, robot_xml))
+    runtime._current_robot_type = "test_robot"
+    prepared_path = runtime._resolve_mjcf_path({"task_type": "empty"})
+
+    root = ET.parse(prepared_path).getroot()
+    base_link = root.find("worldbody").find("body[@name='base_link']")
+    ground = root.find("worldbody").find("geom[@name='ground']")
+    assert base_link.get("pos") == "0 0 0.25"
+    assert ground is not None
+    assert ground.get("type") == "plane"
+    assert ground.get("size") == "3 3 .01"
+    assert ground.get("material") == "grid"
 
 
 def _app_config(tmp_path: Path, robot_config: Path, robot_xml: Path) -> AppConfig:
@@ -104,6 +150,7 @@ def _app_config(tmp_path: Path, robot_config: Path, robot_xml: Path) -> AppConfi
             source=robot_xml,
             upstream_reference=robot_xml,
             actuator_mode="position",
+            base_offset=(0.0, 0.0, 0.25),
         ),
         control=ControlConfig(
             mode="position",
@@ -114,7 +161,9 @@ def _app_config(tmp_path: Path, robot_config: Path, robot_xml: Path) -> AppConfi
             actuator_joints="control",
             uncontrolled_joint_behavior="weak_hold",
         ),
-        scene_composition=SceneCompositionConfig(fixed_base=True),
+        scene_composition=SceneCompositionConfig(
+            fixed_base=True,
+        ),
         telemetry=TelemetryConfig(enabled=False, event_address="localhost:50063"),
         tasks={"registry": {}},
         robot_assets={
@@ -122,6 +171,7 @@ def _app_config(tmp_path: Path, robot_config: Path, robot_xml: Path) -> AppConfi
                 source=robot_xml,
                 upstream_reference=robot_xml,
                 actuator_mode="position",
+                base_offset=(0.0, 0.0, 0.25),
                 robot_type="test_robot",
             )
         },

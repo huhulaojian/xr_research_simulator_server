@@ -16,7 +16,9 @@ def load_task_config(asset_root: Path, task_type: str, registry_entry: Any = Non
 
     if not config_path.exists():
         if isinstance(registry_entry, dict):
-            return dict(registry_entry)
+            task_config = dict(registry_entry)
+            task_config.setdefault("task_type", task_type)
+            return task_config
         return {}
 
     with config_path.open("r", encoding="utf-8") as f:

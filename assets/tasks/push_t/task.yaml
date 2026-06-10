@@ -7,10 +7,10 @@ push_object_freejoint: "push_t_object_freejoint"
 table_plane_axes: ["x", "y"]
 yaw_axis: "z"
 target_pose:
-  position: [0.55, 0.05, 0.155]
+  position: [0.55, 0.05, 1.035]
   yaw_degrees: 0.0
 initial_pose:
-  position: [0.35, -0.08, 0.155]
+  position: [0.35, -0.08, 1.035]
 initial_yaw_offset_degrees: 90.0
 position_tolerance_meters: 0.01
 yaw_tolerance_degrees: 5.0
@@ -26,18 +26,18 @@ parts:
     size: [0.04, 0.08, 0.03]
 target_parts:
   horizontal:
-    center: [0.55, 0.05, 0.155]
+    center: [0.55, 0.05, 1.035]
     size: [0.12, 0.04, 0.01]
   vertical:
-    center: [0.55, 0.01, 0.155]
+    center: [0.55, 0.01, 1.035]
     size: [0.04, 0.08, 0.01]
 failure_zone:
-  center: [0.55, -0.35, 0.155]
+  center: [0.55, -0.35, 1.035]
   size: [0.8, 0.20, 0.08]
 objects:
   - object_id: "push_t_object"
     semantic_type: "task_object"
     body_name: "push_t_object"
     initial_pose:
-      position: [0.35, -0.08, 0.155]
+      position: [0.35, -0.08, 1.035]
       rotation: [0.0, 0.0, 0.70710678, 0.70710678]

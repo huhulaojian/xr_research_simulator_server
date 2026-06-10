@@ -61,6 +61,7 @@ class RobotAssetConfig:
     source: Path
     upstream_reference: Path
     actuator_mode: str
+    base_offset: tuple[float, float, float]
     robot_type: str = ""
 
 
@@ -187,6 +188,7 @@ def load_config(path: str | Path) -> AppConfig:
             source=default_robot_asset.source,
             upstream_reference=default_robot_asset.upstream_reference,
             actuator_mode=default_robot_asset.actuator_mode,
+            base_offset=default_robot_asset.base_offset,
             robot_type=default_robot_asset.robot_type,
         ),
         control=ControlConfig(
@@ -229,8 +231,15 @@ def _robot_asset_config(
         source=source,
         upstream_reference=upstream_reference,
         actuator_mode=data.get("actuator_mode", "position"),
+        base_offset=_vector3(data.get("base_offset", [0.0, 0.0, 0.0])),
         robot_type=data.get("robot_type", default_robot_type),
     )
+
+
+def _vector3(value: Any) -> tuple[float, float, float]:
+    if not isinstance(value, (list, tuple)) or len(value) != 3:
+        raise ValueError("base_offset must be a 3D vector")
+    return (float(value[0]), float(value[1]), float(value[2]))
 
 
 def parse_args() -> argparse.Namespace:

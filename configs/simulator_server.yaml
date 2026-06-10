@@ -49,12 +49,14 @@ robot_asset:
   source: "assets/robots/CASBOT02_7dof_with_Brainco/CASBOT02_ENCOS_7dof_shell_20251015.xml"
   upstream_reference: "/home/robbie/projects/xr_teleop_server_lite/assets/mujoco/CASBOT02_7dof_with_Brainco/CASBOT02_ENCOS_7dof_shell_20251015.xml"
   actuator_mode: "position"
+  base_offset: [0.0, 0.0, 0.88]
 
 robot_assets:
   CASBOT_02_7DA:
     source: "assets/robots/CASBOT02_7dof_with_Brainco/CASBOT02_ENCOS_7dof_shell_20251015.xml"
     upstream_reference: "/home/robbie/projects/xr_teleop_server_lite/assets/mujoco/CASBOT02_7dof_with_Brainco/CASBOT02_ENCOS_7dof_shell_20251015.xml"
     actuator_mode: "position"
+    base_offset: [0.0, 0.0, 0.88]
 
 tasks:
   registry:
