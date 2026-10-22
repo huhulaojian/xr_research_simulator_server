@@ -9,7 +9,7 @@ For implementation structure and service contracts, see [Architecture](ARCHITECT
 The current design treats one Research Trial as one complete teleoperation lifecycle on the TeleopServer:
 
 ```text
-StartTeleop -> SyncRobot / command streaming -> StopTeleop
+StartTeleop -> SyncRobot -> StartControl -> StopControl -> StopTeleop
 ```
 
 An Experiment Session contains multiple Research Trials. Therefore, TeleopServer must not be started once for the whole session and stopped only at the end. It should be started and stopped once per trial by the Unity client.
@@ -37,21 +37,23 @@ For research mode, the Unity client maps each Research Trial to one TeleopServer
 ```text
 StartTeleop
 SyncRobot
+StartControl
+StopControl
 StopTeleop
 ```
 
 TeleopServer acts as a ROS2 service client and calls the simulator teleoperation switch service before publishing teleoperation command data:
 
-- `/switch_teleoperation` as `std_srvs/srv/SetBool`
+- `/motion/upper_body_debug` as `std_srvs/srv/SetBool`
 - `{data: true}` starts teleoperation.
 - `{data: false}` stops teleoperation.
 
 TeleopServer may publish ROS2 topics for simulator control and passive recording:
 
-- `/joint_data` as `sensor_msgs/JointState`
+- `/control_mux/input/teleop/joint_cmd` as `crb_ros_msg/msg/UpperJointData`
 - `/orig_command` as `geometry_msgs/PoseArray`
 
-`/joint_data` is joint-space position command data. SimulatorServer consumes it by writing actuator controls and letting the robot follow according to physical state. These publishers must be fire-and-forget and must not depend on ResearchTelemetryServer being online.
+`/control_mux/input/teleop/joint_cmd` is joint-space position command data. SimulatorServer consumes it by writing actuator controls and letting the robot follow according to physical state. These publishers must be fire-and-forget and must not depend on ResearchTelemetryServer being online.
 
 ### ResearchTelemetryServer
 
@@ -91,15 +93,15 @@ After scene load, it publishes:
 
 The `/joint_states` publish rate is configured by `ros.joint_state_rate_hz`; the default is 50 Hz.
 
-After scene load, it exposes:
+The ROS node exposes before scene load (enabling requires loaded physics):
 
-- `/switch_teleoperation` as `std_srvs/srv/SetBool`
+- `/motion/upper_body_debug` as `std_srvs/srv/SetBool`
 
 During teleoperation, it subscribes to:
 
-- `/joint_data` as `sensor_msgs/JointState`
+- `/control_mux/input/teleop/joint_cmd` as `crb_ros_msg/msg/UpperJointData`
 
-`/joint_data` must include joint names. SimulatorServer indexes positions by name and validates the command against TeleopServer `control_joint_names`.
+`/control_mux/input/teleop/joint_cmd` must include joint names. SimulatorServer indexes positions by name and validates the command against the exported `control_joint_names`.
 
 It may optionally publish ROS2 observation topics:
 
@@ -108,17 +110,25 @@ It may optionally publish ROS2 observation topics:
 
 SimulatorServer requires ROS2 for normal operation. If ROS2 is unavailable, startup should fail instead of silently entering a gRPC-only simulator mode.
 
-SimulatorServer must not depend on ResearchTelemetryServer being online. It can run with placeholder or reset state before `/joint_data` arrives, then apply incoming joint data once TeleopServer enables teleoperation and begins publishing.
+SimulatorServer must not depend on ResearchTelemetryServer being online. It can run with placeholder or reset state before `/control_mux/input/teleop/joint_cmd` arrives, then apply incoming joint data once TeleopServer enables teleoperation and begins publishing.
 
-When `/switch_teleoperation` is set to `false`, SimulatorServer holds the last commanded target and continues physical simulation without accepting new `/joint_data`.
+When `/motion/upper_body_debug` is set to `false`, SimulatorServer holds the last commanded target and continues physical simulation without accepting new `/control_mux/input/teleop/joint_cmd`.
 
-If `/joint_data` times out, SimulatorServer holds the last accepted target and marks the command stream stale. It should not automatically return the robot to home pose.
+If `/control_mux/input/teleop/joint_cmd` times out, SimulatorServer holds the last accepted target and marks the command stream stale. It should not automatically return the robot to home pose.
 
 `/joint_states` publishes only TeleopServer control joints, in `control_joint_names` order.
 
-Robot joint names must match TeleopServer's robot config, especially `control_joint_names` in `/home/robbie/projects/xr_teleop_server_lite/configs/c02_7dof_with_hands_controller.yaml`. Robot assets start as copies of TeleopServer's MuJoCo assets, then the simulator-owned copy adds position actuators because TeleopServer does not need actuator definitions. These assets are committed into this repository.
+Robot joint names must match TeleopServer's robot config, using the simulator-owned `configs/robot_c02_brainco_arms.yaml`, exported from TeleopServer `RobotRuntimeSpec.final_joint_names`. Robot assets start as copies of TeleopServer's MuJoCo assets, then the simulator-owned copy adds position actuators because TeleopServer does not need actuator definitions. These assets are committed into this repository.
 
-The first simulator task should be `empty`, a robot-only task that loads no task objects. It uses a fixed-base robot scene and is the first integration target for ROS2 `/joint_data` to actuator control.
+The simulator also publishes `/motion/status` as `std_msgs/msg/String`, at
+10 Hz and on service changes. `mode: UPPER_BODY_DEBUG` confirms entry and
+`mode: IDLE` confirms exit. TeleopServer requires both the SetBool result and
+mode feedback. Set TeleopServer `teleop.is_debug: false`; preserve its
+`upper_body_joint_position` profile. Fixed-base simulation consumes the joint
+input topic directly and does not implement control_mux arbitration or base
+Twist motion.
+
+The first simulator task should be `empty`, a robot-only task that loads no task objects. It uses a fixed-base robot scene and is the first integration target for ROS2 `/control_mux/input/teleop/joint_cmd` to actuator control.
 
 Task-specific behavior should be implemented through dm_control Task-compatible `TaskAdapter` objects. A task adapter owns scene selection, reset randomization, object metadata, task metrics, task events, and dm_control hooks such as `initialize_episode`, `before_step`, `after_step`, `get_observation`, `get_reward`, and `get_termination`. `empty` is the minimal adapter and should still follow this shape.
 
@@ -140,7 +150,7 @@ Task success/failure does not automatically stop physics, call `StopTrial`, stop
 The first control policy is position actuator control:
 
 ```text
-/joint_data.position -> target_qpos
+/control_mux/input/teleop/joint_cmd.position -> target_qpos
 joint names -> control_joint_names indexing
 target_qpos -> target jump filter
 target_qpos -> MuJoCo actuator controls
@@ -149,7 +159,7 @@ physics step -> /joint_states and gRPC frames
 
 The controller should enforce `control.max_target_jump` so a bad command frame cannot produce an unsafe discontinuity.
 
-Actuators should be added for TeleopServer `control_joint_names`. Movable joints outside that control set should use weak hold behavior so they do not drift during fixed-base robot simulation.
+Actuators should be added for the exported `control_joint_names`. Movable joints outside that control set should use weak hold behavior so they do not drift during fixed-base robot simulation.
 
 `CommandBuffer` should be a separate control-layer object. ROS2 callbacks submit named joint commands to it; the buffer validates names, lengths, duplicates, target jumps, timeout/staleness, and stores the latest accepted target. The simulation engine reads from the command buffer during each physics step.
 
@@ -163,7 +173,7 @@ shared command buffer protected by runtime synchronization
 
 ROS2 callbacks update the latest accepted command and teleoperation state. They do not step MuJoCo physics directly.
 
-The ROS2 node starts at SimulatorServer startup. `/switch_teleoperation` and `/joint_data` exist before scene load; `/joint_states` publishes valid robot state after scene load.
+The ROS2 node starts at SimulatorServer startup. `/motion/upper_body_debug` and `/control_mux/input/teleop/joint_cmd` exist before scene load; `/joint_states` publishes valid robot state after scene load.
 
 ## High-Level Topology
 
@@ -174,12 +184,12 @@ Unity Client
   -> SimulatorServer           gRPC :50062
 
 TeleopServer
-  -> ROS2 service call /switch_teleoperation on SimulatorServer
-  -> ROS2 publish /joint_data and /orig_command
+  -> ROS2 service call /motion/upper_body_debug on SimulatorServer
+  -> ROS2 publish /control_mux/input/teleop/joint_cmd and /orig_command
 
 SimulatorServer
-  <- ROS2 service /switch_teleoperation
-  <- ROS2 subscribe /joint_data with named position commands
+  <- ROS2 service /motion/upper_body_debug
+  <- ROS2 subscribe /control_mux/input/teleop/joint_cmd with named position commands
   -> ROS2 publish /joint_states for control joints only
   -> optional ROS2 publish simulator state/event topics
 
@@ -284,7 +294,7 @@ Unity applies `SceneConfig` to robot config consumers and trackable objects.
 
 After scene load, SimulatorServer starts publishing `/joint_states` so TeleopServer, ResearchTelemetryServer, or other local ROS2 consumers can observe the simulated robot state.
 
-The simulator may already accept ROS2 teleoperation switching and `/joint_data` after scene load, even before Unity calls `StartTrial`. Before `StartTrial`, those inputs drive the scene only; they are not marked as active trial data.
+The simulator may already accept ROS2 teleoperation switching and `/control_mux/input/teleop/joint_cmd` after scene load, even before Unity calls `StartTrial`. Before `StartTrial`, those inputs drive the scene only; they are not marked as active trial data.
 
 No TeleopServer `StartTeleop` call should happen in this phase.
 
@@ -315,17 +325,20 @@ If registration succeeds, Unity starts teleoperation for this trial:
 
 ```text
 Unity -> TeleopServer:
-  StartTeleop(robot_id, robot_type, control_method, client_id)
+  StartTeleop(robot_id, client_id, assembly, control, options, robot_revision, client_inputs)
 
 TeleopServer -> Unity:
-  RobotConfig
-  video/audio info
+  session_id + resolved configuration + RobotConfig
+  media + session capabilities
 
 TeleopServer -> ROS2:
-  call /switch_teleoperation std_srvs/srv/SetBool "{data: true}"
+  call /motion/upper_body_debug std_srvs/srv/SetBool "{data: true}"
 ```
 
-Unity binds the returned `RobotConfig` if SimulatorServer is not active.
+Unity compares returned `RobotConfig.joint_name` with the simulator scene joint
+map. Use C02 + BrainCo + arms for the initial supported simulation. Keep this
+teleop `session_id` separate from the experiment session ID. Lifecycle requests
+carry the teleop `session_id` and owning `client_id`.
 
 Then Unity starts simulation runtime if available:
 
@@ -341,8 +354,15 @@ Finally Unity starts command streaming:
 
 ```text
 Unity -> TeleopServer:
-  SyncRobot(stream RobotCommand) -> stream RobotState
+  SyncRobot(stream SyncRobotRequest(session_id, command)) -> stream RobotState
 ```
+
+Keep sending fresh commands, with increasing command sequence and the selected
+capability's per-frame `arm_length_m` in meters. Wait for measured joint
+feedback, then call `StartControl(session_id, client_id)`. A successful result
+starts acquisition; it does not guarantee TRACKING yet. The simulator physics
+loop and `/joint_states` already run before this call. Optional measured and
+diagnostics streams are opened only if advertised by StartTeleop.
 
 At this point the trial is running.
 
@@ -356,18 +376,18 @@ Unity -> ResearchTelemetryServer:
   SendInteractionEvent(InteractionEvent)
 
 Unity -> TeleopServer:
-  SyncRobot(stream RobotCommand) -> stream RobotState
+  SyncRobot(stream SyncRobotRequest(session_id, command)) -> stream RobotState
 
 SimulatorServer -> Unity:
   StreamSimulationState(stream SimulationStateFrame)
   StreamTaskEvents(stream TaskEvent)
 
 TeleopServer -> ROS2:
-  /joint_data
+  /control_mux/input/teleop/joint_cmd
   /orig_command
 
 SimulatorServer <- ROS2:
-  /joint_data named position commands drive actuator control
+  /control_mux/input/teleop/joint_cmd named position commands drive actuator control
 
 SimulatorServer -> ROS2:
   /joint_states for control joints at configured rate, default 50 Hz
@@ -389,11 +409,12 @@ Recommended order:
 
 ```text
 Unity -> TeleopServer:
+  StopControl(session_id, client_id)
   StopSyncRobot locally
-  StopTeleop
+  StopTeleop(session_id, client_id)
 
 TeleopServer -> ROS2:
-  call /switch_teleoperation std_srvs/srv/SetBool "{data: false}"
+  call /motion/upper_body_debug std_srvs/srv/SetBool "{data: false}"
 
 Unity -> SimulatorServer:
   StopStateStream locally
@@ -404,6 +425,11 @@ Unity -> ResearchTelemetryServer:
 ```
 
 After `EndTrial`, ResearchTelemetryServer closes the active trial and writes summary/manifest files.
+
+Wait for successful StopTeleop before ResetTrial or LoadTask for the next
+trial. The simulator rejects scene resets while teleoperation mode is enabled.
+Successful scene/viewer resets discard old targets and timestamps and seed a
+hold from the reset measured pose.
 
 Unity then prepares the next trial if the session is not finished.
 
@@ -463,8 +489,8 @@ The current Unity client starts TeleopServer during Launch and stops it near ses
 Target changes:
 
 1. `Launch` should not call `StartTeleop`.
-2. `Start` should call `RegisterTrialContext`, then `StartTeleop`, then `StartTrial`, then `SyncRobot`.
-3. Trial finish/abort should call `StopSyncRobot`, `StopTeleop`, `StopTrial`, then `EndTrial`.
+2. `Start` calls `RegisterTrialContext`, `StartTeleop`, `StartTrial`, and starts `SyncRobot`; once fresh input and measured joints are available, it explicitly calls `StartControl`.
+3. Trial finish/abort calls `StopControl`, closes `SyncRobot`, calls `StopTeleop`, `StopTrial`, then `EndTrial`.
 4. `XrTeleopConnection.StopTeleop()` should stop the teleop lifecycle without nulling the gRPC client.
 5. Closing the gRPC channel should be reserved for full disconnect/session shutdown.
 

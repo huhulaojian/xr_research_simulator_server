@@ -1,0 +1,45 @@
+# CASBOT_02_7DA + brainco_hand + arms.
+# Exported from TeleopServer RobotRuntimeSpec.final_joint_names.
+# Compare against StartTeleopResponse.robot_config.joint_name before control.
+robot_type: CASBOT_02_7DA
+end_effector_type: brainco_hand
+control_scope: arms
+control_joint_names:
+- left_shoulder_pitch_joint
+- left_shoulder_roll_joint
+- left_shoulder_yaw_joint
+- left_elbow_pitch_joint
+- left_wrist_yaw_joint
+- left_wrist_pitch_joint
+- left_wrist_roll_joint
+- right_shoulder_pitch_joint
+- right_shoulder_roll_joint
+- right_shoulder_yaw_joint
+- right_elbow_pitch_joint
+- right_wrist_yaw_joint
+- right_wrist_pitch_joint
+- right_wrist_roll_joint
+- head_yaw_joint
+- head_pitch_joint
+- left_thumb_metacarpal_joint
+- left_thumb_proximal_joint
+- left_thumb_distal_joint
+- left_index_proximal_joint
+- left_index_distal_joint
+- left_middle_proximal_joint
+- left_middle_distal_joint
+- left_ring_proximal_joint
+- left_ring_distal_joint
+- left_pinky_proximal_joint
+- left_pinky_distal_joint
+- right_thumb_metacarpal_joint
+- right_thumb_proximal_joint
+- right_thumb_distal_joint
+- right_index_proximal_joint
+- right_index_distal_joint
+- right_middle_proximal_joint
+- right_middle_distal_joint
+- right_ring_proximal_joint
+- right_ring_distal_joint
+- right_pinky_proximal_joint
+- right_pinky_distal_joint

@@ -1,13 +1,13 @@
 <mujoco model="insert_block_scene_bodies">
   <worldbody>
-    <body name="insert_block_table" pos="0.55 0 0.98">
+    <body name="table" pos="0.55 0 0.98">
       <geom name="insert_block_table_geom"
             type="box"
             size="0.40 0.35 0.04"
             rgba="0.45 0.45 0.45 1"/>
     </body>
 
-    <body name="insert_block_socket" pos="0.64 0 1.16">
+    <body name="receiver" pos="0.64 0 1.16">
       <geom name="insert_block_socket_left_wall"
             type="box"
             pos="0 0.045 0"

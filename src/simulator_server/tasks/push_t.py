@@ -41,21 +41,6 @@ class PushTTaskAdapter(TaskAdapter):
         self._started_sim_time = sim_time
         self._stable_started_sim_time = None
 
-    def initialize_episode(self, physics) -> None:
-        joint_name = self.task_config.get("push_object_freejoint")
-        if not joint_name:
-            return
-        joint_id = _joint_id(physics, str(joint_name))
-        qpos_addr = int(physics.model.jnt_qposadr[joint_id])
-        qvel_addr = int(physics.model.jnt_dofadr[joint_id])
-        initial_position = vector3(self.task_config["initial_pose"]["position"])
-        target_yaw = float(self.task_config["target_pose"].get("yaw_degrees", 0.0))
-        yaw_offset = float(self.task_config.get("initial_yaw_offset_degrees", 90.0))
-        yaw = math.radians(target_yaw + yaw_offset)
-        physics.data.qpos[qpos_addr : qpos_addr + 3] = initial_position
-        physics.data.qpos[qpos_addr + 3 : qpos_addr + 7] = _quat_wxyz_from_yaw(yaw)
-        physics.data.qvel[qvel_addr : qvel_addr + 6] = 0.0
-
     def after_step(self, physics) -> None:
         if self.task_state != TASK_RUNNING:
             return
@@ -197,10 +182,6 @@ def _point_in_box(position: tuple[float, float, float], box_config: dict[str, An
     )
 
 
-def _quat_wxyz_from_yaw(yaw_radians: float) -> tuple[float, float, float, float]:
-    return (math.cos(yaw_radians * 0.5), 0.0, 0.0, math.sin(yaw_radians * 0.5))
-
-
 def _yaw_from_quat_wxyz(quat_wxyz) -> float:
     w = float(quat_wxyz[0])
     x = float(quat_wxyz[1])
@@ -218,8 +199,3 @@ def _body_id(physics, body_name: str) -> int:
         return int(physics.name2id(body_name, "body"))
     return int(physics.model.name2id(body_name, "body"))
 
-
-def _joint_id(physics, joint_name: str) -> int:
-    if hasattr(physics, "name2id"):
-        return int(physics.name2id(joint_name, "joint"))
-    return int(physics.model.name2id(joint_name, "joint"))

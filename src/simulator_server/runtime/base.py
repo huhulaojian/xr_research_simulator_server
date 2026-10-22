@@ -76,6 +76,10 @@ class SimulationFrame:
 
 
 class SimulationRuntime:
+    def hold_current_position(self) -> RobotJointState | None:
+        """Set controlled actuators to the current measured pose without stepping."""
+        raise NotImplementedError
+
     def load_task(self, robot_type: str, task_type: str, task: Any) -> SceneConfigState:
         raise NotImplementedError
 

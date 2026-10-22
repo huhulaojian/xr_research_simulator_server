@@ -33,6 +33,24 @@ class CommandBuffer:
         with self._lock:
             self._teleoperation_enabled = enabled
 
+    def reset(
+        self,
+        hold_positions: list[float] | None = None,
+        *,
+        teleoperation_enabled: bool = False,
+    ) -> None:
+        """Discard previous commands and optionally seed a measured-position hold."""
+        with self._lock:
+            if hold_positions is not None:
+                command = self._validate_and_order(
+                    self.control_joint_names, hold_positions, time.monotonic()
+                )
+                hold_positions = command.positions
+            self._target_positions = hold_positions
+            self._last_received_monotonic = None
+            self._last_reject_reason = ""
+            self._teleoperation_enabled = teleoperation_enabled
+
     def submit(
         self,
         joint_names: list[str],

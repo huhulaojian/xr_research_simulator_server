@@ -58,7 +58,7 @@ src/simulator_server/
 
   robots/
     teleop_config.py
-      Reads TeleopServer robot config and `control_joint_names`.
+      Reads the local exported robot config and `control_joint_names`.
     validation.py
       Validates simulator-owned robot XML joints and actuators.
 
@@ -80,8 +80,8 @@ main asyncio/gRPC thread
   -> SimulationEngine fixed-rate loop task
 
 ROS2 executor thread
-  -> /switch_teleoperation service callback
-  -> /joint_data subscriber callback
+  -> /motion/upper_body_debug service callback
+  -> /control_mux/input/teleop/joint_cmd subscriber callback
   -> /joint_states publisher timer
 
 shared thread-safe state
@@ -107,12 +107,26 @@ latest engine snapshot. MuJoCo stepping is requested only by `SimulationEngine`.
 active trial attribution. Physics runs after scene load and gRPC state streams
 read the latest frame.
 
+## Physics Clock
+
+`simulation.timestep` is applied to `physics.model.opt.timestep` before creating
+the dm_control Environment. Each engine step advances one configured timestep
+(`n_sub_steps=1`). A positive `physics_rate_hz` must be its reciprocal; 0 uses
+timestep as the scheduling period. This prevents accidental slow-motion from
+inconsistent configuration or an MJCF default timestep.
+
+The headless loop uses monotonic deadlines, accounting for physics work and
+sleep overshoot. Long missed schedules are rebased while still yielding to
+RPCs and cancellation, so a scene-load stall does not cause an unbounded
+catch-up burst. Sustained overload can still reduce real-time speed. Viewer
+mode uses dm_control's own clock with the same configured timestep.
+
 ## CommandBuffer
 
 `CommandBuffer` is independent from ROS2 and MuJoCo. It owns command semantics:
 
-- `/joint_data` must include joint names.
-- command names are validated against TeleopServer `control_joint_names`.
+- `/control_mux/input/teleop/joint_cmd` must include joint names.
+- command names are validated against the exported `control_joint_names`.
 - duplicate, missing, unknown, or non-finite joint values are rejected.
 - large target jumps are rejected using `control.max_target_jump`.
 - command timeout marks the stream stale but holds the last accepted target.
@@ -245,7 +259,7 @@ The upstream reference is TeleopServer:
 The simulator-owned copy intentionally differs from TeleopServer assets:
 
 - base is fixed for first-stage robot/task simulation
-- position actuators are added for TeleopServer `control_joint_names`
+- position actuators are added for the exported `control_joint_names`
 
 TeleopServer does not need MuJoCo actuators, so actuator edits should stay in
 the simulator-owned copy. `scripts/patch_robot_actuators.py` can regenerate the
@@ -305,24 +319,24 @@ TeleopServer interacts with SimulatorServer through ROS2:
 
 ```text
 TeleopServer -> SimulatorServer:
-  /switch_teleoperation  std_srvs/srv/SetBool
-  /joint_data            sensor_msgs/JointState
+  /motion/upper_body_debug  std_srvs/srv/SetBool
+  /control_mux/input/teleop/joint_cmd  crb_ros_msg/msg/UpperJointData
 
 SimulatorServer -> ROS2:
   /joint_states          sensor_msgs/JointState
 ```
 
-`/switch_teleoperation`:
+`/motion/upper_body_debug`:
 
-- `{data: true}` enables acceptance of `/joint_data`.
+- `{data: true}` enables acceptance of `/control_mux/input/teleop/joint_cmd`.
 - `{data: false}` disables new command acceptance.
 - disabling teleoperation holds the last accepted target and continues physics.
 
-`/joint_data`:
+`/control_mux/input/teleop/joint_cmd`:
 
 - must include `name`
 - `position` is joint-space position target
-- names are indexed against TeleopServer `control_joint_names`
+- names are indexed against the exported `control_joint_names`
 - unknown, duplicate, missing, non-finite, or large-jump commands are rejected
 
 `/joint_states`:
@@ -331,6 +345,23 @@ SimulatorServer -> ROS2:
 - order matches `control_joint_names`
 - default rate is `ros.joint_state_rate_hz`, currently 50 Hz
 - publishes valid robot state after scene load
+
+The command type is `crb_ros_msg/msg/UpperJointData`, matching TeleopServer's
+`upper_body_joint_position` profile. Only named position targets drive the
+actuators; trajectory timing and vel_scale are not modeled. This fixed-base
+stage does not consume `/control_mux/input/teleop/cmd_vel`.
+
+`/motion/status` publishes `std_msgs/msg/String` at 10 Hz and on mode changes.
+Its bounded `mode:` field is `UPPER_BODY_DEBUG` when enabled, otherwise `IDLE`.
+Mode entry requires loaded robot physics. The service and periodic status are
+both required for TeleopServer's mode entry and exit confirmation.
+
+The fixed initial assembly is C02 + BrainCo + arms (38 joints). Its local
+`configs/robot_c02_brainco_arms.yaml` is a snapshot of the teleop runtime joint
+map. Loading, trial reset, and viewer reset require disabled teleoperation;
+they clear old commands and seed both actuator hold and jump checks from the
+reset measured pose. Mode re-entry also seeds from measured pose. Physics
+continues while control is stopped or a command is stale.
 
 ## TelemetryServer Contract
 

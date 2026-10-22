@@ -15,11 +15,13 @@ ros:
   enabled: true
   require_ros: true
   start_node_on_server_start: true
-  joint_data_topic: "/joint_data"
+  joint_data_topic: "/control_mux/input/teleop/joint_cmd"
   joint_states_topic: "/joint_states"
   joint_state_rate_hz: 50
   joint_states_publish_joints: "control"
-  teleoperation_switch_service: "/switch_teleoperation"
+  teleoperation_switch_service: "/motion/upper_body_debug"
+  motion_status_topic: "/motion/status"
+  motion_status_rate_hz: 10
   joint_command_mode: "position"
   joint_data_requires_names: true
   command_application: "actuator_control"
@@ -40,7 +42,7 @@ scene_composition:
 
 teleop_server:
   root: "/home/robbie/projects/xr_teleop_server_lite"
-  robot_config: "configs/c02_7dof_with_hands_controller.yaml"
+  robot_config: "configs/robot_c02_brainco_arms.yaml"
   joint_names_source: "control_joint_names"
   require_joint_name_alignment: true
 

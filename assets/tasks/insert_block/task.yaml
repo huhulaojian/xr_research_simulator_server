@@ -24,3 +24,21 @@ objects:
     initial_pose:
       position: [0.38, 0.0, 1.045]
       rotation: [0.0, 0.0, 0.0, 1.0]
+  - object_id: "table"
+    semantic_type: "table"
+    body_name: "table"
+    initial_pose:
+      position: [0.55, 0.0, 0.98]
+      rotation: [0.0, 0.0, 0.0, 1.0]
+  - object_id: "receiver"
+    semantic_type: "receiver"
+    body_name: "receiver"
+    initial_pose:
+      position: [0.64, 0.0, 1.16]
+      rotation: [0.0, 0.0, 0.0, 1.0]
+  - object_id: "insert_block_target"
+    semantic_type: "target_frame"
+    body_name: "insert_block_target"
+    initial_pose:
+      position: [0.56, 0.0, 1.16]
+      rotation: [0.0, 0.0, 0.0, 1.0]

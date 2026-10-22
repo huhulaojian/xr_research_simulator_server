@@ -1,24 +1,22 @@
 <mujoco model="push_t_scene_bodies">
   <worldbody>
-    <body name="push_t_table" pos="0.55 0 0.98">
+    <body name="table" pos="0.55 0 0.98">
       <geom name="push_t_table_geom"
             type="box"
             size="0.40 0.35 0.04"
             rgba="0.45 0.45 0.45 1"/>
     </body>
 
-    <body name="push_t_target_horizontal" pos="0.55 0.05 1.022">
+    <body name="receiver" pos="0.55 0.05 1.022">
       <geom name="push_t_target_horizontal_geom"
             type="box"
             size="0.06 0.02 0.003"
             contype="0"
             conaffinity="0"
             rgba="0.1 0.75 0.25 0.35"/>
-    </body>
-
-    <body name="push_t_target_vertical" pos="0.55 0.01 1.022">
       <geom name="push_t_target_vertical_geom"
             type="box"
+            pos="0 -0.04 0"
             size="0.02 0.04 0.003"
             contype="0"
             conaffinity="0"

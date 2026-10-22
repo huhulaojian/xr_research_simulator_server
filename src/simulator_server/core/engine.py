@@ -52,10 +52,12 @@ class SimulationEngine:
         task_config = self._task_config(task_type)
         task = create_task_adapter(task_type, task_config)
         with self._lock:
+            self._require_teleoperation_disabled_locked()
             scene = self.runtime.load_task(robot_type, task_type, task)
             self.active_task = task
             self.current_scene = scene
             self.latest_frame = None
+            self._reset_command_buffer_locked()
             self._scene_revision += 1
             logger.info("Loaded task {} with robot {}", task_type, robot_type)
             return scene
@@ -67,6 +69,7 @@ class SimulationEngine:
     ) -> SceneConfigState:
         task_type = trial_context.get("task_type", "")
         with self._lock:
+            self._require_teleoperation_disabled_locked()
             if self.active_task is None or self.active_task.task_type != task_type:
                 task_config = self._task_config(task_type)
                 self.active_task = create_task_adapter(task_type, task_config)
@@ -80,7 +83,31 @@ class SimulationEngine:
             scene = self.runtime.reset_trial(trial_context, random_seed)
             self.current_scene = scene
             self.latest_frame = None
+            self._reset_command_buffer_locked()
             return scene
+
+    def set_teleoperation_enabled(self, enabled: bool) -> None:
+        with self._lock:
+            if enabled and not self.command_buffer.snapshot().teleoperation_enabled:
+                if self.current_scene is None:
+                    raise RuntimeError("Load a robot scene before enabling teleoperation")
+                self._reset_command_buffer_locked(teleoperation_enabled=True)
+            else:
+                self.command_buffer.set_teleoperation_enabled(enabled)
+
+    def _require_teleoperation_disabled_locked(self) -> None:
+        if self.command_buffer.snapshot().teleoperation_enabled:
+            raise RuntimeError("Stop teleoperation before loading or resetting a scene")
+
+    def _reset_command_buffer_locked(self, *, teleoperation_enabled: bool = False) -> None:
+        state = self.runtime.hold_current_position()
+        if teleoperation_enabled and state is None:
+            raise RuntimeError("Robot physics is unavailable; cannot enable teleoperation")
+        positions = None
+        if state is not None:
+            measured = dict(zip(state.joint_names, state.qpos, strict=True))
+            positions = [measured[name] for name in self.command_buffer.control_joint_names]
+        self.command_buffer.reset(positions, teleoperation_enabled=teleoperation_enabled)
 
     async def start_trial(self, trial_id: str) -> float:
         with self._lock:
@@ -116,7 +143,11 @@ class SimulationEngine:
 
     def reset_environment_sync(self):
         with self._lock:
-            return self.runtime.reset_environment()
+            self._require_teleoperation_disabled_locked()
+            time_step = self.runtime.reset_environment()
+            self.latest_frame = None
+            self._reset_command_buffer_locked()
+            return time_step
 
     def scene_revision_sync(self) -> int:
         with self._lock:
@@ -124,6 +155,7 @@ class SimulationEngine:
 
     def mark_scene_reloaded_sync(self) -> None:
         with self._lock:
+            self._reset_command_buffer_locked()
             self._scene_revision += 1
 
     def step_action_sync(self, action):
@@ -152,12 +184,22 @@ class SimulationEngine:
 
     async def _run_loop(self) -> None:
         rate_hz = self.config.simulation.physics_rate_hz
-        sleep_seconds = 1.0 / rate_hz if rate_hz > 0 else self.config.simulation.timestep
+        period = 1.0 / rate_hz if rate_hz > 0 else self.config.simulation.timestep
+        loop = asyncio.get_running_loop()
+        deadline = loop.time()
         while True:
             with self._lock:
                 if self.current_scene is not None:
                     self._step_locked()
-            await asyncio.sleep(sleep_seconds)
+            deadline += period
+            now = loop.time()
+            if now - deadline >= period:
+                # Discard a long scheduling backlog rather than burst through
+                # old deadlines after scene loading or sustained overload.
+                deadline = now
+            # Account for physics cost and timer overshoot; always yield so
+            # RPCs and cancellation remain responsive even when overloaded.
+            await asyncio.sleep(max(0.0, deadline - now))
 
     def _step_locked(self) -> None:
         command = self.command_buffer.snapshot()

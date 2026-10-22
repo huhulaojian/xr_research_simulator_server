@@ -14,7 +14,7 @@ See [Architecture](docs/ARCHITECTURE.md) for code structure, runtime ownership, 
 - Stream robot joint state, object poses, contacts, and task metrics through `StreamSimulationState`.
 - Stream task-level events through `StreamTaskEvents`.
 - Host task adapters implemented on top of `dm_control`.
-- Subscribe to TeleopServer `/joint_data` position commands and apply them through actuator control.
+- Subscribe to TeleopServer `/control_mux/input/teleop/joint_cmd` position commands and apply them through actuator control.
 - Publish `/joint_states` after scene load at the configured rate.
 - Provide an `empty` robot-only task for pure robot simulation.
 - Run simulation from an internal fixed-rate physics loop rather than from gRPC streams.
@@ -40,8 +40,8 @@ Unity XR App
   -> xr_research_simulator_server       :50062  ResearchSimulationService
 
 xr_teleop_server_lite         -> ROS2 publish command/state/processing topics
-xr_teleop_server_lite         -> ROS2 call /switch_teleoperation on simulator
-xr_research_simulator_server  <- ROS2 subscribe /joint_data
+xr_teleop_server_lite         -> ROS2 call /motion/upper_body_debug on simulator
+xr_research_simulator_server  <- ROS2 subscribe /control_mux/input/teleop/joint_cmd
 xr_research_simulator_server  -> ROS2 publish /joint_states
 xr_research_simulator_server  -> optional ROS2 publish sim state/event topics
 xr_research_telemetry_server  <- ROS2 subscribe only
@@ -53,20 +53,67 @@ Unity remains the orchestration client. It calls this simulator through gRPC to 
 
 The existing teleop server already uses ROS2 to control the real robot or simulation backend. This simulator follows the same local-PC ROS2 convention:
 
-- Expose `/switch_teleoperation` as `std_srvs/srv/SetBool`.
-- Accept named `/joint_data` joint-space position commands only when teleoperation is enabled.
+- Expose `/motion/upper_body_debug` as `std_srvs/srv/SetBool`.
+- Accept named `/control_mux/input/teleop/joint_cmd` joint-space position commands only when teleoperation is enabled.
 - Write actuator controls so the simulated robot follows according to physical state.
 - Hold the last target and continue physical simulation when teleoperation is disabled.
 - Hold the last accepted target on command timeout.
 - Enforce `control.max_target_jump` to protect against sudden command discontinuities.
 - Publish `/joint_states` for TeleopServer control joints only after scene load. The default publish rate is 50 Hz and is configured by `ros.joint_state_rate_hz`.
-- Start the ROS2 node when SimulatorServer starts so `/switch_teleoperation` can be discovered before scene load.
+- Start the ROS2 node when SimulatorServer starts so `/motion/upper_body_debug` can be discovered before scene load.
 - Require ROS2 for normal startup. If ROS2 is unavailable, startup should fail.
 
 - Publish `/research/sim/state` when simulator state should be recorded outside the gRPC stream.
 - Publish `/research/sim/event` for task success, failure, contact milestones, reset metadata, or other discrete task events.
 
 These topics are optional and best treated as fire-and-forget data taps. The simulator must continue running even when no ROS2 subscriber is present. The telemetry server is the passive subscriber and owns attribution to the active trial.
+
+## Current TeleopServer Integration
+
+The supported initial assembly is `CASBOT_02_7DA + brainco_hand + arms`, with
+38 controlled joints and a fixed base. TeleopServer keeps its existing
+`upper_body_joint_position` ROS profile. Set `teleop.is_debug: false` in
+TeleopServer to enable ROS output, then select this exact assembly/scope from
+`ListRobots`; remembered selections can otherwise choose a different assembly.
+
+The bridge subscribes to `crb_ros_msg/msg/UpperJointData` and applies its named
+`position` targets through existing position actuators. `time_ref` and
+`vel_scale` do not implement a motion trajectory controller in this simulator.
+The fixed-base implementation does not consume the base Twist command.
+
+The arm position actuators use `kp=300` and per-joint `damping=30` to
+reduce following lag; other joints retain their existing settings. Restart or
+reload the robot scene after changing the MJCF. Viewer mode uses dm_control's
+own physics clock (default speed 1x), not the headless physics-rate sleep loop.
+The displayed speed multiplier should remain at 1x when assessing following.
+
+It receives the teleop input topic directly; it does not simulate control_mux
+arbitration.
+
+`/motion/status` (`std_msgs/msg/String`) is published at 10 Hz and immediately
+after successful mode changes. Its `mode:` field is `UPPER_BODY_DEBUG` while
+teleoperation is enabled and `IDLE` otherwise. Mode entry fails before a real
+robot scene is loaded. StopTeleop confirms mode exit through this status topic.
+
+Load/reset the scene before StartTeleop. Physics and `/joint_states` must keep
+running before StartControl. Stream valid V3 SyncRobot requests, then invoke
+StartControl with the returned teleop session ID and client ID. StartControl
+success starts acquisition; tracking begins only after the teleop hold and
+feedback checks pass. StopControl/StopTeleop before loading or resetting the
+next scene; resetting while mode is enabled is rejected. Scene and viewer
+resets discard previous commands and hold the current reset pose. Re-entering
+mode seeds the jump filter from measured joints; disabling mode holds the last
+target.
+
+`ResearchSimulationService` is unchanged. The experimental session ID and V3
+teleop session ID are separate client-side identifiers.
+
+Source a native ROS workspace providing compiled `crb_ros_msg` type support,
+not just its Python message definitions. The commands below use the local
+`casbot_ws` workspace. Relative `teleop_server.robot_config` paths resolve to
+this repository first when present, then fall back to `teleop_server.root`.
+The joint snapshot is exported from TeleopServer `RobotRuntimeSpec.final_joint_names`;
+compare it with `StartTeleopResponse.robot_config.joint_name` before control.
 
 ## Robot Asset Alignment
 
@@ -84,14 +131,14 @@ Upstream TeleopServer reference:
 TeleopServer root:
   /home/robbie/projects/xr_teleop_server_lite
 
-Default robot config:
-  configs/c02_7dof_with_hands_controller.yaml
+Simulator-owned joint config (relative to this repository):
+  configs/robot_c02_brainco_arms.yaml
 
 Default MuJoCo model:
   assets/mujoco/CASBOT02_7dof_with_Brainco/CASBOT02_ENCOS_7dof_shell_20251015.xml
 ```
 
-SimulatorServer should use TeleopServer's `control_joint_names` ordering for `/joint_data`, `/joint_states`, and `SceneConfig.robot_config.joint_names`. A mismatch should be treated as a configuration error.
+SimulatorServer should use the simulator's exported `control_joint_names` ordering for `/control_mux/input/teleop/joint_cmd`, `/joint_states`, and `SceneConfig.robot_config.joint_names`. A mismatch should be treated as a configuration error.
 
 `LoadTask(robot_type, task_type)` selects the robot MJCF from
 `robot_assets[robot_type]` in `configs/simulator_server.yaml`. The legacy
@@ -102,7 +149,7 @@ The simulator-owned robot copy uses a fixed base for the first implementation. P
 
 The `empty` task loads the robot asset selected by `robot_type` directly. Object
 tasks compose their task bodies into the selected robot MJCF before loading.
-Use `empty` first to validate ROS2 `/joint_data` to MuJoCo actuator control
+Use `empty` first to validate ROS2 `/control_mux/input/teleop/joint_cmd` to MuJoCo actuator control
 before adding object tasks such as `pick_place`.
 
 ## Internal Architecture
@@ -126,6 +173,17 @@ main asyncio/gRPC thread
 ROS2 executor thread
 shared command buffer protected by runtime synchronization
 ```
+
+Headless timing uses `simulation.timestep` as the actual MuJoCo timestep,
+with one physics step per engine cycle. `physics_rate_hz` must equal
+`1 / timestep` (default: 200 Hz and 0.005 s), or be 0 to derive the period from
+timestep. Invalid or inconsistent clock settings fail during config loading.
+The engine schedules against monotonic deadlines and subtracts computation
+and timer overhead from the next wait. After a long stall it rebases the
+schedule instead of issuing an unbounded burst of catch-up steps. Real-time
+speed still depends on each physics cycle fitting within the configured
+period. Viewer mode uses the same configured physics timestep and keeps its
+own dm_control clock; it does not start the headless driver.
 
 `SimulationEngine` is the only owner of the fixed-rate loop. ROS2 callbacks update `CommandBuffer` state only. MuJoCo stepping is requested by the engine through the runtime. `StartTrial` and `StopTrial` mark trial attribution; they do not start or stop the physics loop.
 
@@ -155,6 +213,7 @@ This project uses the conda environment `ik_env` and ROS2 Humble. Before running
 ```bash
 conda activate ik_env
 source /opt/ros/humble/setup.bash
+source /home/robbie/projects/casbot_ws/install/setup.bash
 ```
 
 Run these commands in a bash shell. If the interactive shell is zsh, use `bash` first or run the command through `bash -lc`.
@@ -167,7 +226,8 @@ Install the Python package in editable mode:
 python -m pip install -e ".[dev]"
 ```
 
-If the package is not installed yet, use `PYTHONPATH=src:$PYTHONPATH` when running commands from the repository root. Keep `$PYTHONPATH` in the value so ROS2 paths added by `source /opt/ros/humble/setup.bash` are not overwritten.
+If the package is not installed yet, use `PYTHONPATH=src:$PYTHONPATH` when running commands from the repository root. Keep `$PYTHONPATH` in the value so ROS2 paths added by `source /opt/ros/humble/setup.bash
+source /home/robbie/projects/casbot_ws/install/setup.bash` are not overwritten.
 
 Generate Python gRPC code from the protobuf definition:
 
@@ -190,6 +250,7 @@ Use the same environment setup before checks:
 ```bash
 conda activate ik_env
 source /opt/ros/humble/setup.bash
+source /home/robbie/projects/casbot_ws/install/setup.bash
 python -m py_compile src/simulator_server/*.py src/simulator_server/runtime/*.py
 python -m pytest
 ```
@@ -199,6 +260,7 @@ python -m pytest
 ```bash
 conda activate ik_env
 source /opt/ros/humble/setup.bash
+source /home/robbie/projects/casbot_ws/install/setup.bash
 python -m simulator_server.main --config configs/simulator_server.yaml
 ```
 
@@ -258,6 +320,7 @@ terminal:
 ```bash
 conda activate ik_env
 source /opt/ros/humble/setup.bash
+source /home/robbie/projects/casbot_ws/install/setup.bash
 PYTHONPATH=src:$PYTHONPATH python clients/fake_simulation_client.py --address localhost:50062
 ```
 

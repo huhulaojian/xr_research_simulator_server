@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -24,6 +25,19 @@ class SimulationConfig:
     headless: bool
     fixed_step_loop: bool
 
+    def __post_init__(self) -> None:
+        if not math.isfinite(self.timestep) or self.timestep <= 0:
+            raise ValueError("simulation.timestep must be finite and positive")
+        if not math.isfinite(self.physics_rate_hz) or self.physics_rate_hz < 0:
+            raise ValueError("simulation.physics_rate_hz must be finite and non-negative")
+        if self.physics_rate_hz > 0 and not math.isclose(
+            self.timestep * self.physics_rate_hz, 1.0, rel_tol=1e-6
+        ):
+            raise ValueError(
+                "simulation.physics_rate_hz must equal 1 / simulation.timestep "
+                "when using one physics step per cycle (or be 0 to use timestep)"
+            )
+
 
 @dataclass(frozen=True)
 class TelemetryConfig:
@@ -46,6 +60,8 @@ class RosConfig:
     command_application: str
     accept_joint_data_only_when_teleoperation_enabled: bool
     on_disable: str
+    motion_status_topic: str = "/motion/status"
+    motion_status_rate_hz: float = 10.0
 
 
 @dataclass(frozen=True)
@@ -121,7 +137,12 @@ def load_config(path: str | Path) -> AppConfig:
 
     teleop_robot_config = Path(teleop_server.get("robot_config", ""))
     if not teleop_robot_config.is_absolute():
-        teleop_robot_config = (teleop_root / teleop_robot_config).resolve()
+        local_robot_config = (config_path.parent.parent / teleop_robot_config).resolve()
+        teleop_robot_config = (
+            local_robot_config
+            if local_robot_config.is_file()
+            else (teleop_root / teleop_robot_config).resolve()
+        )
 
     default_robot_asset = _robot_asset_config(
         robot_asset,
@@ -160,13 +181,15 @@ def load_config(path: str | Path) -> AppConfig:
             enabled=bool(ros.get("enabled", True)),
             require_ros=bool(ros.get("require_ros", True)),
             start_node_on_server_start=bool(ros.get("start_node_on_server_start", True)),
-            joint_data_topic=ros.get("joint_data_topic", "/joint_data"),
+            joint_data_topic=ros.get(
+                "joint_data_topic", "/control_mux/input/teleop/joint_cmd"
+            ),
             joint_states_topic=ros.get("joint_states_topic", "/joint_states"),
             joint_state_rate_hz=float(ros.get("joint_state_rate_hz", 50)),
             joint_states_publish_joints=ros.get("joint_states_publish_joints", "control"),
             teleoperation_switch_service=ros.get(
                 "teleoperation_switch_service",
-                "/switch_teleoperation",
+                "/motion/upper_body_debug",
             ),
             joint_command_mode=ros.get("joint_command_mode", "position"),
             joint_data_requires_names=bool(ros.get("joint_data_requires_names", True)),
@@ -175,6 +198,8 @@ def load_config(path: str | Path) -> AppConfig:
                 ros.get("accept_joint_data_only_when_teleoperation_enabled", True)
             ),
             on_disable=ros.get("on_disable", "hold_last_target"),
+            motion_status_topic=ros.get("motion_status_topic", "/motion/status"),
+            motion_status_rate_hz=float(ros.get("motion_status_rate_hz", 10.0)),
         ),
         teleop_server=TeleopServerConfig(
             root=teleop_root,

@@ -41,3 +41,15 @@ objects:
     initial_pose:
       position: [0.35, -0.08, 1.035]
       rotation: [0.0, 0.0, 0.70710678, 0.70710678]
+  - object_id: "table"
+    semantic_type: "table"
+    body_name: "table"
+    initial_pose:
+      position: [0.55, 0.0, 0.98]
+      rotation: [0.0, 0.0, 0.0, 1.0]
+  - object_id: "receiver"
+    semantic_type: "receiver"
+    body_name: "receiver"
+    initial_pose:
+      position: [0.55, 0.05, 1.022]
+      rotation: [0.0, 0.0, 0.0, 1.0]

@@ -63,10 +63,13 @@ class DmControlRuntime(SimulationRuntime):
 
         if mjcf_path.exists():
             self.physics = self._load_physics(mjcf_path)
+            self.physics.model.opt.timestep = self.config.simulation.timestep
             self._build_actuator_map()
             self.environment = self._build_environment(self.physics, task)
             self.environment.reset()
             scene = self._build_scene_config_from_physics(robot_type, task_type, task_config)
+            self.current_scene = scene
+            self._apply_object_initial_poses()
             logger.info(
                 "Loaded task {} with robot {} from MJCF: {}",
                 task_type,
@@ -100,8 +103,10 @@ class DmControlRuntime(SimulationRuntime):
         np.random.seed(random_seed)
         if self.environment is not None:
             self.environment.reset()
+            self._apply_object_initial_poses()
         elif self.physics is not None:
             self.physics.reset()
+            self._apply_object_initial_poses()
         return self.current_scene
 
     def start_trial(self, trial_id: str) -> float:
@@ -143,6 +148,13 @@ class DmControlRuntime(SimulationRuntime):
     def action_from_command(self, command: CommandBufferSnapshot) -> np.ndarray:
         return self._build_action(command)
 
+    def hold_current_position(self) -> RobotJointState | None:
+        state = self._robot_state()
+        if state is not None:
+            for name, position in zip(state.joint_names, state.qpos, strict=True):
+                self.physics.data.ctrl[self._actuator_ids_by_joint[name]] = position
+        return state
+
     def action_spec(self):
         if self.environment is None:
             raise RuntimeError("Cannot get action spec before loading a dm_control environment")
@@ -151,7 +163,9 @@ class DmControlRuntime(SimulationRuntime):
     def reset_environment(self):
         if self.environment is None:
             raise RuntimeError("Cannot reset before loading a dm_control environment")
-        return self.environment.reset()
+        time_step = self.environment.reset()
+        self._apply_object_initial_poses()
+        return time_step
 
     def _resolve_mjcf_path(self, task_config: dict[str, Any]) -> Path:
         if task_config.get("scene_body_path"):
@@ -360,7 +374,6 @@ class DmControlRuntime(SimulationRuntime):
         if self.physics is None:
             self._actuator_ids_by_joint = {}
             return
-        model = self.physics.model
         actuator_ids_by_joint = {}
         for joint_name in self._control_joint_names:
             actuator_name = f"{joint_name}_position"
@@ -498,6 +511,51 @@ class DmControlRuntime(SimulationRuntime):
             )
         return object_poses
 
+    def _apply_object_initial_poses(self) -> None:
+        if self.physics is None or self.current_scene is None:
+            return
+        for obj in self.current_scene.objects:
+            body_id = self._body_id_or_none(obj.body_name)
+            if body_id is None:
+                continue
+            free_joint_id = self._free_joint_for_body(body_id)
+            if free_joint_id is None:
+                continue
+            self._set_free_joint_pose(free_joint_id, obj.initial_pose)
+        if hasattr(self.physics, "forward"):
+            self.physics.forward()
+
+    def _body_id_or_none(self, body_name: str) -> int | None:
+        try:
+            return self._name2id(body_name, "body")
+        except ValueError:
+            return None
+
+    def _free_joint_for_body(self, body_id: int) -> int | None:
+        model = self.physics.model
+        joint_start = int(model.body_jntadr[body_id])
+        joint_count = int(model.body_jntnum[body_id])
+        for joint_id in range(joint_start, joint_start + joint_count):
+            qpos_addr = int(model.jnt_qposadr[joint_id])
+            if self._joint_qpos_width(joint_id, qpos_addr) == 7:
+                return joint_id
+        return None
+
+    def _joint_qpos_width(self, joint_id: int, qpos_addr: int) -> int:
+        model = self.physics.model
+        if joint_id + 1 < int(model.njnt):
+            return int(model.jnt_qposadr[joint_id + 1]) - qpos_addr
+        return len(self.physics.data.qpos) - qpos_addr
+
+    def _set_free_joint_pose(self, joint_id: int, pose: PoseState) -> None:
+        model = self.physics.model
+        data = self.physics.data
+        qpos_addr = int(model.jnt_qposadr[joint_id])
+        qvel_addr = int(model.jnt_dofadr[joint_id])
+        data.qpos[qpos_addr : qpos_addr + 3] = pose.position
+        data.qpos[qpos_addr + 3 : qpos_addr + 7] = _xyzw_to_wxyz(pose.rotation)
+        data.qvel[qvel_addr : qvel_addr + 6] = 0.0
+
     def _task_object_configs(self) -> list[ObjectConfigState]:
         if self.task is None:
             return []
@@ -542,3 +600,7 @@ def _ensure_asset_child(asset, tag: str, name: str, attributes: dict[str, str]) 
             child.attrib.update(attributes)
             return
     asset.append(ET.Element(tag, attributes))
+
+
+def _xyzw_to_wxyz(quat_xyzw: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
+    return (quat_xyzw[3], quat_xyzw[0], quat_xyzw[1], quat_xyzw[2])

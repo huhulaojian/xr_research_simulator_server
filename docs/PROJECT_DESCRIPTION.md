@@ -68,7 +68,7 @@ The implementation is split into:
 - gRPC service layer: protocol translation and Unity request handling only.
 - runtime interface: backend-independent simulation API.
 - `DmControlRuntime`: dm_control `Physics`/`Task`/`Environment` implementation.
-- ROS2 bridge: `/switch_teleoperation`, `/joint_data`, and `/joint_states` integration.
+- ROS2 bridge: `/motion/upper_body_debug`, `/control_mux/input/teleop/joint_cmd`, and `/joint_states` integration.
 - joint position controller: target buffering, target jump limiting, and actuator control.
 - task registry: maps task types such as `pick_place`, `push_t`, and `insert_block` to MJCF assets.
 - fixed-rate physics loop: keeps simulation running independently of Unity gRPC streams.
@@ -105,7 +105,7 @@ tasks/
 
 `SimulationEngine` is the only loop owner. It owns the fixed-rate physics loop, active runtime, active task adapter, latest state snapshot, active trial attribution, and task event queue. `DmControlRuntime` should not create service threads or own the fixed loop; it should construct a dm_control `Environment`, then load/reset/step/extract state when called by the engine.
 
-`CommandBuffer` is independent from both ROS2 and MuJoCo. ROS2 writes named `/joint_data` commands into it, the buffer validates names/lengths/jumps/staleness, and the engine reads the latest accepted target during stepping.
+`CommandBuffer` is independent from both ROS2 and MuJoCo. ROS2 writes named `/control_mux/input/teleop/joint_cmd` commands into it, the buffer validates names/lengths/jumps/staleness, and the engine reads the latest accepted target during stepping.
 
 `TaskAdapter` subclasses dm_control's task model, and its lifecycle is driven by dm_control `Environment.step(action)` rather than by a hand-written hook sequence in gRPC or ROS code. Task-specific reset randomization, metrics, success/failure checks, rewards/termination, and event emission should stay in the task layer.
 
@@ -117,23 +117,23 @@ ROS2 is used as an internal local-PC integration layer, not as the Unity-facing 
 
 After scene load, this simulator exposes a ROS2 service for teleoperation state:
 
-- `/switch_teleoperation` as `std_srvs/srv/SetBool`
+- `/motion/upper_body_debug` as `std_srvs/srv/SetBool`
 - `{data: true}` starts teleoperation.
 - `{data: false}` stops teleoperation.
 
-TeleopServer acts as the ROS2 service client and calls `/switch_teleoperation` before starting or stopping the `/joint_data` control stream.
+TeleopServer acts as the ROS2 service client and calls `/motion/upper_body_debug` before starting or stopping the `/control_mux/input/teleop/joint_cmd` control stream.
 
 After a simulator scene has been loaded, this simulator subscribes to:
 
-- `/joint_data`
+- `/control_mux/input/teleop/joint_cmd` as `crb_ros_msg/msg/UpperJointData`
 
-The `/joint_data` topic is published by TeleopServer as joint-space position control commands. SimulatorServer accepts those commands only when teleoperation is enabled through `/switch_teleoperation`. It should write actuator controls and let the simulated robot follow according to its physical state, rather than directly overwriting joint state.
+The `/control_mux/input/teleop/joint_cmd` topic is published by TeleopServer as joint-space position control commands. SimulatorServer accepts those commands only when teleoperation is enabled through `/motion/upper_body_debug`. It should write actuator controls and let the simulated robot follow according to its physical state, rather than directly overwriting joint state.
 
-`/joint_data` messages must include `name`. SimulatorServer indexes command positions by joint name and validates them against TeleopServer's `control_joint_names`. Missing names, unknown joints, duplicate names, or mismatched position length should cause the command frame to be rejected.
+`/control_mux/input/teleop/joint_cmd` messages must include `name`. SimulatorServer indexes command positions by joint name and validates them against the simulator's exported `control_joint_names`. Missing names, unknown joints, duplicate names, or mismatched position length should cause the command frame to be rejected.
 
-When `/switch_teleoperation` receives `{data: false}`, the simulator keeps the last target pose and continues physical simulation without accepting new `/joint_data` commands.
+When `/motion/upper_body_debug` receives `{data: false}`, the simulator keeps the last target pose and continues physical simulation without accepting new `/control_mux/input/teleop/joint_cmd` commands.
 
-The initial controller mode is position control. `/joint_data.position` becomes the target joint vector. The controller writes MuJoCo actuator controls and requires robot MJCF actuators. Direct qpos overwrites are not part of the normal control path.
+The initial controller mode is position control. `/control_mux/input/teleop/joint_cmd.position` becomes the target joint vector. The controller writes MuJoCo actuator controls and requires robot MJCF actuators. Direct qpos overwrites are not part of the normal control path.
 
 The controller should enforce `control.max_target_jump` to reject or clamp sudden target jumps. This protects the simulation from a bad command frame or a joint ordering mismatch. If command input times out, the simulator holds the last accepted target and marks the command stream stale; it should not automatically return to home pose.
 
@@ -143,9 +143,9 @@ After scene load, this simulator publishes:
 
 The `/joint_states` topic provides the current simulated robot joint state for TeleopServer, ResearchTelemetryServer, or other local ROS2 consumers. Its publish rate is configured by `ros.joint_state_rate_hz` and defaults to 50 Hz.
 
-`/joint_states` should publish only TeleopServer `control_joint_names`, in the same order. Full MuJoCo joint state can be added later on a separate debug topic if needed.
+`/joint_states` should publish only the exported `control_joint_names`, in the same order. Full MuJoCo joint state can be added later on a separate debug topic if needed.
 
-The ROS2 node should start when SimulatorServer starts. The `/switch_teleoperation` service and `/joint_data` subscriber should exist before a scene is loaded so TeleopServer can discover the simulator early. `/joint_states` publishes valid robot state after a scene has been loaded.
+The ROS2 node starts when SimulatorServer starts. It also publishes `/motion/status` as `std_msgs/msg/String` at 10 Hz (`mode: IDLE` / `mode: UPPER_BODY_DEBUG`); enabling mode requires loaded robot physics. The `/motion/upper_body_debug` service and `/control_mux/input/teleop/joint_cmd` subscriber should exist before a scene is loaded so TeleopServer can discover the simulator early. `/joint_states` publishes valid robot state after a scene has been loaded.
 
 ROS2 is required for normal simulator operation. If ROS2 is unavailable, the simulator should fail during startup instead of silently falling back to gRPC-only mode.
 
@@ -158,7 +158,7 @@ The telemetry server may subscribe to those topics and write them into the curre
 
 If simulator ROS2 messages do not carry `trial_id`, the telemetry server is responsible for assigning samples to the active trial time window opened by Unity's `RegisterTrialContext` call.
 
-Teleoperation can be enabled before Unity calls `StartTrial`. In that case, SimulatorServer accepts `/joint_data` and drives the scene, but only frames produced after `StartTrial` are marked as active trial data.
+Teleoperation can be enabled before Unity calls `StartTrial`. In that case, SimulatorServer accepts `/control_mux/input/teleop/joint_cmd` and drives the scene, but only frames produced after `StartTrial` are marked as active trial data.
 
 ## Robot Asset and Joint Alignment
 
@@ -173,12 +173,12 @@ The default simulator robot asset is committed into this repository:
 The upstream reference is:
 
 - TeleopServer root: `/home/robbie/projects/xr_teleop_server_lite`
-- Robot config: `configs/c02_7dof_with_hands_controller.yaml`
+- Simulator-owned joint snapshot: `configs/robot_c02_brainco_arms.yaml` (C02 + BrainCo + arms, exported from the teleop runtime)
 - MuJoCo model: `assets/mujoco/CASBOT02_7dof_with_Brainco/CASBOT02_ENCOS_7dof_shell_20251015.xml`
 
-SimulatorServer should use TeleopServer's `control_joint_names` ordering for `/joint_data`, `/joint_states`, and `SceneConfig.robot_config.joint_names`. A mismatch between simulator robot joints, simulator actuators, and TeleopServer config should be treated as a startup/configuration error, not silently remapped.
+SimulatorServer should use the simulator's exported `control_joint_names` ordering for `/control_mux/input/teleop/joint_cmd`, `/joint_states`, and `SceneConfig.robot_config.joint_names`. A mismatch between simulator robot joints, simulator actuators, and TeleopServer config should be treated as a startup/configuration error, not silently remapped.
 
-The simulator-owned copy uses a fixed base for the first implementation. The original TeleopServer asset has a free base, but the `empty` task and first object tasks should not depend on humanoid balance. Non-control movable joints should get weak hold behavior so uncontrolled joints do not drift while the controlled joints follow `/joint_data`.
+The simulator-owned copy uses a fixed base for the first implementation. The original TeleopServer asset has a free base, but the `empty` task and first object tasks should not depend on humanoid balance. Non-control movable joints should get weak hold behavior so uncontrolled joints do not drift while the controlled joints follow `/control_mux/input/teleop/joint_cmd`.
 
 ## Expected Task Structure
 
@@ -208,7 +208,7 @@ Each task adapter should eventually define:
 - success/failure metrics.
 - task events.
 
-The `empty` task is a first-class task type for pure robot simulation. The first implementation loads the fixed-base robot asset directly and exposes the same ROS2 control/observation behavior without task objects. `assets/tasks/empty/scene.xml` is present as the future task-scene composition point, but MuJoCo include/meshdir behavior must be validated before making it the active load path. This is the preferred first integration target for validating TeleopServer `/joint_data` to SimulatorServer actuator control.
+The `empty` task is a first-class task type for pure robot simulation. The first implementation loads the fixed-base robot asset directly and exposes the same ROS2 control/observation behavior without task objects. `assets/tasks/empty/scene.xml` is present as the future task-scene composition point, but MuJoCo include/meshdir behavior must be validated before making it the active load path. This is the preferred first integration target for validating TeleopServer `/control_mux/input/teleop/joint_cmd` to SimulatorServer actuator control.
 
 ## Task Evaluation
 
@@ -296,8 +296,8 @@ Completed:
 3. Copy the TeleopServer C02 robot asset into this repository.
 4. Add simulator-owned position actuators to the copied robot MJCF.
 5. Implement the `empty` robot-only task.
-6. Add ROS2 bridge foundations for `/switch_teleoperation`, `/joint_data`, and `/joint_states`.
-7. Drive MuJoCo actuators from `/joint_data.position` with target jump limiting.
+6. Add ROS2 bridge foundations for `/motion/upper_body_debug`, `/control_mux/input/teleop/joint_cmd`, and `/joint_states`.
+7. Drive MuJoCo actuators from `/control_mux/input/teleop/joint_cmd.position` with target jump limiting.
 8. Select robot MJCF assets by `LoadTask(robot_type, task_type)`.
 9. Compose task scene bodies into the selected robot MJCF.
 10. Populate `SceneConfig.objects` and stream object poses from MuJoCo body names.

@@ -19,5 +19,17 @@ objects:
     semantic_type: "task_object"
     body_name: "pick_place_primary_object"
     initial_pose:
-      position: [0.40, 0.0, 1.65]
+      position: [0.40, 0.0, 1.06]
+      rotation: [0.0, 0.0, 0.0, 1.0]
+  - object_id: "table"
+    semantic_type: "table"
+    body_name: "table"
+    initial_pose:
+      position: [0.55, 0.0, 0.98]
+      rotation: [0.0, 0.0, 0.0, 1.0]
+  - object_id: "receiver"
+    semantic_type: "receiver"
+    body_name: "receiver"
+    initial_pose:
+      position: [0.40, 0.1, 1.02]
       rotation: [0.0, 0.0, 0.0, 1.0]

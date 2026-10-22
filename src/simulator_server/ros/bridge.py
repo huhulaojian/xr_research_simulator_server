@@ -23,12 +23,15 @@ class RosBridge:
         self._executor: Any | None = None
         self._thread: threading.Thread | None = None
         self._joint_state_publisher: Any | None = None
+        self._motion_status_publisher: Any | None = None
 
     def start(self) -> None:
         try:
             import rclpy
             from rclpy.executors import SingleThreadedExecutor
             from sensor_msgs.msg import JointState
+            from crb_ros_msg.msg import UpperJointData
+            from std_msgs.msg import String
             from std_srvs.srv import SetBool
         except ImportError:
             if self.config.require_ros:
@@ -46,7 +49,7 @@ class RosBridge:
             10,
         )
         self._node.create_subscription(
-            JointState,
+            UpperJointData,
             self.config.joint_data_topic,
             self._handle_joint_data,
             10,
@@ -58,6 +61,13 @@ class RosBridge:
         )
         publish_period = 1.0 / self.config.joint_state_rate_hz
         self._node.create_timer(publish_period, self._publish_joint_states)
+        self._motion_status_publisher = self._node.create_publisher(
+            String, self.config.motion_status_topic, 10
+        )
+        self._node.create_timer(
+            1.0 / self.config.motion_status_rate_hz, self._publish_motion_status
+        )
+        self._publish_motion_status()
 
         self._executor = SingleThreadedExecutor()
         self._executor.add_node(self._node)
@@ -79,12 +89,28 @@ class RosBridge:
             self._rclpy.shutdown()
 
     def _handle_switch_teleoperation(self, request, response):
-        self.command_buffer.set_teleoperation_enabled(bool(request.data))
+        try:
+            self.engine.set_teleoperation_enabled(bool(request.data))
+        except (RuntimeError, ValueError) as exc:
+            response.success = False
+            response.message = str(exc)
+            return response
         response.success = True
         response.message = (
             "teleoperation enabled" if request.data else "teleoperation disabled"
         )
+        self._publish_motion_status()
         return response
+
+    def _publish_motion_status(self) -> None:
+        if self._motion_status_publisher is None:
+            return
+        from std_msgs.msg import String
+
+        enabled = self.command_buffer.snapshot().teleoperation_enabled
+        message = String()
+        message.data = f"mode: {'UPPER_BODY_DEBUG' if enabled else 'IDLE'}"
+        self._motion_status_publisher.publish(message)
 
     def _handle_joint_data(self, message) -> None:
         self.command_buffer.submit(
