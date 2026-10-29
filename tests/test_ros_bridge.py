@@ -1,5 +1,6 @@
 import asyncio
 import sys
+from dataclasses import replace
 from types import ModuleType, SimpleNamespace
 
 import numpy as np
@@ -8,6 +9,7 @@ import pytest
 from simulator_server.config import load_config
 from simulator_server.control.command_buffer import CommandBuffer
 from simulator_server.core.engine import SimulationEngine
+from simulator_server.proto_convert import robot_state_to_pb
 from simulator_server.robots.teleop_config import load_teleop_robot_config
 from simulator_server.ros.bridge import RosBridge
 from simulator_server.runtime.dm_control_runtime import DmControlRuntime
@@ -29,7 +31,18 @@ def _switch(bridge, enabled):
     )
 
 
-def test_mode_entry_requires_loaded_physics_and_repeated_calls_preserve_targets(simulator):
+@pytest.fixture(params=["joint_base", "fake_joints"])
+def joint_command_handler(request):
+    return (
+        RosBridge._handle_joint_data
+        if request.param == "joint_base"
+        else RosBridge._handle_fake_joint_data
+    )
+
+
+def test_mode_entry_requires_loaded_physics_and_repeated_calls_preserve_targets(
+    simulator, joint_command_handler
+):
     engine, bridge = simulator
     assert not _switch(bridge, True).success
     assert not engine.command_buffer.snapshot().teleoperation_enabled
@@ -39,7 +52,7 @@ def test_mode_entry_requires_loaded_physics_and_repeated_calls_preserve_targets(
     snapshot = engine.command_buffer.snapshot()
     target = list(snapshot.target_positions)
     target[0] += 0.1
-    bridge._handle_joint_data(SimpleNamespace(
+    joint_command_handler(bridge, SimpleNamespace(
         name=engine.command_buffer.control_joint_names, position=target
     ))
     assert engine.command_buffer.snapshot().target_positions == target
@@ -47,7 +60,7 @@ def test_mode_entry_requires_loaded_physics_and_repeated_calls_preserve_targets(
     assert engine.command_buffer.snapshot().target_positions == target
 
     assert _switch(bridge, False).success
-    bridge._handle_joint_data(SimpleNamespace(
+    joint_command_handler(bridge, SimpleNamespace(
         name=engine.command_buffer.control_joint_names, position=snapshot.target_positions
     ))
     assert engine.command_buffer.snapshot().target_positions == target
@@ -105,3 +118,216 @@ def test_status_repeats_entered_and_exited_mode(simulator, monkeypatch):
     assert [message.data for message in messages[-2:]] == ["mode: UPPER_BODY_DEBUG"] * 2
     assert _switch(bridge, False).success
     assert messages[-1].data == "mode: IDLE"
+
+
+@pytest.mark.parametrize("task_type", ["empty", "push_t", "pick_place", "insert_block"])
+def test_waist_feedback_is_measured_and_does_not_change_control(
+    simulator, monkeypatch, task_type, joint_command_handler
+):
+    engine, bridge = simulator
+    scene = asyncio.run(engine.load_task("CASBOT_02_7DA", task_type))
+    control_names = list(engine.command_buffer.control_joint_names)
+    assert len(control_names) == 38
+    assert "waist_yaw_joint" not in control_names
+    assert scene.robot_config.joint_names == control_names
+    assert _switch(bridge, True).success
+    targets = list(engine.command_buffer.snapshot().target_positions)
+    joint_command_handler(bridge, SimpleNamespace(name=control_names, position=targets))
+    assert engine.command_buffer.snapshot().last_reject_reason == ""
+
+    physics = engine.runtime.physics
+    waist_id = physics.model.name2id("waist_yaw_joint", "joint")
+    qpos_addr = physics.model.jnt_qposadr[waist_id]
+    qvel_addr = physics.model.jnt_dofadr[waist_id]
+    physics.data.qpos[qpos_addr] = 0.3
+    physics.data.qvel[qvel_addr] = -0.1
+    physics.forward()
+    engine._step_locked()
+    state = engine.get_latest_frame_sync().robot
+    assert state.joint_names == control_names + ["waist_yaw_joint"]
+    assert len(state.qpos) == len(state.qvel) == 39
+    assert state.qpos[-1] == physics.data.qpos[qpos_addr]
+    assert state.qvel[-1] == physics.data.qvel[qvel_addr]
+    assert state.qpos[-1] != 0.0
+    assert state.qvel[-1] != 0.0
+
+    sensor_msgs = ModuleType("sensor_msgs")
+    sensor_msgs_msg = ModuleType("sensor_msgs.msg")
+    sensor_msgs_msg.JointState = lambda: SimpleNamespace(header=SimpleNamespace())
+    sensor_msgs.msg = sensor_msgs_msg
+    monkeypatch.setitem(sys.modules, "sensor_msgs", sensor_msgs)
+    monkeypatch.setitem(sys.modules, "sensor_msgs.msg", sensor_msgs_msg)
+    messages = []
+    bridge._joint_state_publisher = SimpleNamespace(publish=messages.append)
+    bridge._node = SimpleNamespace(
+        get_clock=lambda: SimpleNamespace(now=lambda: SimpleNamespace(to_msg=lambda: "stamp"))
+    )
+    bridge._publish_joint_states()
+    message = messages[-1]
+    assert message.name == state.joint_names
+    assert message.position == state.qpos
+    assert message.velocity == state.qvel
+    pb_state = robot_state_to_pb(state)
+    assert list(pb_state.joint_names) == state.joint_names
+    np.testing.assert_allclose(pb_state.qpos, state.qpos)
+    np.testing.assert_allclose(pb_state.qvel, state.qvel)
+
+    assert _switch(bridge, False).success
+    asyncio.run(engine.reset_trial({"task_type": task_type}, 12))
+    assert len(engine.runtime.hold_current_position().qpos) == 38
+    assert _switch(bridge, True).success
+
+
+def test_fake_joint_commands_strip_only_configured_base_channels(simulator):
+    engine, bridge = simulator
+    asyncio.run(engine.load_task("CASBOT_02_7DA", "empty"))
+    assert _switch(bridge, True).success
+    control_names = engine.command_buffer.control_joint_names
+    targets = list(engine.command_buffer.snapshot().target_positions)
+    targets[0] += 0.1
+    base_names = list(bridge.config.fake_base_joint_names)
+    bridge._handle_fake_joint_data(SimpleNamespace(
+        name=base_names + control_names[::-1],
+        position=[0.5] * len(base_names) + targets[::-1],
+    ))
+    snapshot = engine.command_buffer.snapshot()
+    assert snapshot.target_positions == targets
+    assert snapshot.last_reject_reason == ""
+    assert snapshot.last_received_monotonic is not None
+    assert engine.command_buffer.snapshot(
+        now=snapshot.last_received_monotonic + 1.0
+    ).stale
+
+    # The UpperJointData path must still reject pseudo-joints.
+    bridge._handle_joint_data(SimpleNamespace(
+        name=control_names + ["linear"], position=targets + [0.0]
+    ))
+    assert "unknown joint" in engine.command_buffer.snapshot().last_reject_reason
+    assert _switch(bridge, False).success
+    bridge._handle_fake_joint_data(SimpleNamespace(name=control_names, position=targets))
+    assert "disabled" in engine.command_buffer.snapshot().last_reject_reason
+    assert engine.command_buffer.snapshot().last_received_monotonic == snapshot.last_received_monotonic
+
+
+@pytest.mark.parametrize("invalid_frame", [
+    "length", "duplicate_base", "duplicate_control", "nonfinite_base", "nonfinite_control",
+    "unknown", "missing", "jump", "unnamed",
+])
+def test_invalid_fake_joint_frames_do_not_replace_hold(simulator, invalid_frame):
+    engine, bridge = simulator
+    asyncio.run(engine.load_task("CASBOT_02_7DA", "empty"))
+    assert _switch(bridge, True).success
+    snapshot = engine.command_buffer.snapshot()
+    names = list(engine.command_buffer.control_joint_names) + ["linear"]
+    positions = list(snapshot.target_positions) + [0.1]
+    if invalid_frame == "length":
+        positions.pop()
+    elif invalid_frame == "duplicate_base":
+        names.append("linear")
+        positions.append(0.1)
+    elif invalid_frame == "duplicate_control":
+        names.append(names[0])
+        positions.append(positions[0])
+    elif invalid_frame == "nonfinite_base":
+        positions[-1] = float("nan")
+    elif invalid_frame == "nonfinite_control":
+        positions[0] = float("inf")
+    elif invalid_frame == "unknown":
+        names[-1] = "unknown_joint"
+    elif invalid_frame == "missing":
+        names.pop(0)
+        positions.pop(0)
+    elif invalid_frame == "jump":
+        positions[0] += 1.0
+    elif invalid_frame == "unnamed":
+        names = []
+    bridge._handle_fake_joint_data(SimpleNamespace(name=names, position=positions))
+    result = engine.command_buffer.snapshot()
+    assert result.target_positions == snapshot.target_positions
+    assert result.last_received_monotonic is None
+
+
+def test_base_pseudo_joint_names_cannot_hide_control_joints(simulator):
+    engine, bridge = simulator
+    config = replace(bridge.config, fake_base_joint_names=(engine.command_buffer.control_joint_names[0],))
+    with pytest.raises(ValueError, match="collide with control joints"):
+        RosBridge(config, engine.command_buffer, engine)
+
+
+def test_ros_entities_expose_both_transports_with_shared_lifecycle(simulator, monkeypatch):
+    engine, bridge = simulator
+    subscriptions = {}
+    services = {}
+    publishers = {}
+    statuses = []
+    joint_state_type = type("JointState", (), {})
+    upper_joint_type = type("UpperJointData", (), {})
+    switch_type = type("SetBool", (), {})
+
+    class Node:
+        def create_subscription(self, message_type, topic, callback, depth):
+            subscriptions[topic] = (message_type, callback)
+
+        def create_service(self, service_type, name, callback):
+            services[name] = (service_type, callback)
+
+        def create_publisher(self, message_type, topic, depth):
+            publishers[topic] = message_type
+            return SimpleNamespace(publish=statuses.append)
+
+        def create_timer(self, period, callback):
+            pass
+
+        def destroy_node(self):
+            pass
+
+    class Executor:
+        def add_node(self, node):
+            pass
+
+        def spin(self):
+            pass
+
+        def shutdown(self):
+            pass
+
+    modules = {
+        "rclpy": dict(ok=lambda: True, create_node=lambda _: Node(), shutdown=lambda: None),
+        "rclpy.executors": dict(SingleThreadedExecutor=Executor),
+        "sensor_msgs.msg": dict(JointState=joint_state_type),
+        "crb_ros_msg.msg": dict(UpperJointData=upper_joint_type),
+        "std_msgs.msg": dict(String=SimpleNamespace),
+        "std_srvs.srv": dict(SetBool=switch_type),
+    }
+    for name, members in modules.items():
+        module = ModuleType(name)
+        module.__dict__.update(members)
+        monkeypatch.setitem(sys.modules, name, module)
+
+    bridge.start()
+    try:
+        assert subscriptions["/joint_data"] == (joint_state_type, bridge._handle_fake_joint_data)
+        assert subscriptions["/control_mux/input/teleop/joint_cmd"] == (
+            upper_joint_type, bridge._handle_joint_data
+        )
+        assert publishers["/joint_states"] is joint_state_type
+        assert services["/switch_teleoperation"][0] is switch_type
+        assert services["/switch_teleoperation"][1] == services["/motion/upper_body_debug"][1]
+        switch = services["/switch_teleoperation"][1]
+        assert not switch(SimpleNamespace(data=True), SimpleNamespace()).success
+        asyncio.run(engine.load_task("CASBOT_02_7DA", "empty"))
+        assert switch(SimpleNamespace(data=True), SimpleNamespace()).success
+        assert statuses[-1].data == "mode: UPPER_BODY_DEBUG"
+        target = list(engine.command_buffer.snapshot().target_positions)
+        target[0] += 0.1
+        subscriptions["/joint_data"][1](SimpleNamespace(
+            name=engine.command_buffer.control_joint_names + ["linear", "linear_y", "angular"],
+            position=target + [0.0, 0.0, 0.0],
+        ))
+        assert engine.command_buffer.snapshot().target_positions == target
+        assert services["/motion/upper_body_debug"][1](
+            SimpleNamespace(data=False), SimpleNamespace()
+        ).success
+        assert statuses[-1].data == "mode: IDLE"
+    finally:
+        bridge.stop()

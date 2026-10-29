@@ -116,17 +116,27 @@ When `/motion/upper_body_debug` is set to `false`, SimulatorServer holds the las
 
 If `/control_mux/input/teleop/joint_cmd` times out, SimulatorServer holds the last accepted target and marks the command stream stale. It should not automatically return the robot to home pose.
 
-`/joint_states` publishes only TeleopServer control joints, in `control_joint_names` order.
+`/joint_states` and gRPC robot state publish control joints in `control_joint_names` order, followed by `additional_feedback_joint_names` from the robot config (currently `waist_yaw_joint`). Additional feedback joints report measured position and velocity and do not change command validation or `SceneConfig.robot_config.joint_names`.
 
 Robot joint names must match TeleopServer's robot config, using the simulator-owned `configs/robot_c02_brainco_arms.yaml`, exported from TeleopServer `RobotRuntimeSpec.final_joint_names`. Robot assets start as copies of TeleopServer's MuJoCo assets, then the simulator-owned copy adds position actuators because TeleopServer does not need actuator definitions. These assets are committed into this repository.
 
 The simulator also publishes `/motion/status` as `std_msgs/msg/String`, at
 10 Hz and on service changes. `mode: UPPER_BODY_DEBUG` confirms entry and
 `mode: IDLE` confirms exit. TeleopServer requires both the SetBool result and
-mode feedback. Set TeleopServer `teleop.is_debug: false`; preserve its
-`upper_body_joint_position` profile. Fixed-base simulation consumes the joint
-input topic directly and does not implement control_mux arbitration or base
-Twist motion.
+mode feedback for the `joint_base` / `upper_body_joint_position` profile.
+Set TeleopServer `teleop.is_debug: false`.
+
+The simulator also exposes `/switch_teleoperation` (SetBool) and `/joint_data`
+(`sensor_msgs/msg/JointState`) for `fake_joints`. This matches the current
+TeleopServer `RL` branch C02 `joint_base_fake_joints` selection without editing
+its profile. Substitute these endpoints in the `joint_base` flow below;
+both services share enable state, both topics use the same command buffer,
+and `/joint_states` feedback and scene-reset requirements are unchanged.
+Use one transport at a time. Fixed-base simulation validates then ignores
+configured base pseudo-joints from `/joint_data`; other unknown joints are
+rejected. It consumes joint targets directly and does not implement control_mux
+arbitration or base Twist motion. See [the ROS contract](ARCHITECTURE.md#teleopserver-ros2-contract)
+for endpoint and pseudo-joint configuration.
 
 The first simulator task should be `empty`, a robot-only task that loads no task objects. It uses a fixed-base robot scene and is the first integration target for ROS2 `/control_mux/input/teleop/joint_cmd` to actuator control.
 
@@ -190,7 +200,7 @@ TeleopServer
 SimulatorServer
   <- ROS2 service /motion/upper_body_debug
   <- ROS2 subscribe /control_mux/input/teleop/joint_cmd with named position commands
-  -> ROS2 publish /joint_states for control joints only
+  -> ROS2 publish /joint_states for control joints plus additional feedback joints
   -> optional ROS2 publish simulator state/event topics
 
 ResearchTelemetryServer
@@ -390,7 +400,7 @@ SimulatorServer <- ROS2:
   /control_mux/input/teleop/joint_cmd named position commands drive actuator control
 
 SimulatorServer -> ROS2:
-  /joint_states for control joints at configured rate, default 50 Hz
+  /joint_states for control joints plus additional feedback joints at configured rate, default 50 Hz
   /research/sim/state
   /research/sim/event
 

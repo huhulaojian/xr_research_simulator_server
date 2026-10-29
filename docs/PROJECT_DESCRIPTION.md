@@ -115,6 +115,17 @@ The simulator should run its own fixed-rate physics loop. `StartTrial` and `Stop
 
 ROS2 is used as an internal local-PC integration layer, not as the Unity-facing client API. Unity still controls high-level lifecycle through gRPC.
 
+The simulator exposes both TeleopServer `joint_base` and `fake_joints` interfaces
+at startup. `joint_base` uses `/control_mux/input/teleop/joint_cmd`
+(`crb_ros_msg/msg/UpperJointData`) with `/motion/upper_body_debug` (SetBool).
+`fake_joints` uses `/joint_data` (`sensor_msgs/msg/JointState`) with
+`/switch_teleoperation` (SetBool), matching the current `xr_teleop_server_lite`
+`RL` branch C02 selection. Both share enable state, command validation, hold
+behavior, `/motion/status`, and measured `/joint_states` feedback; use one
+transport at a time. Fixed-base simulation validates then ignores only the
+configured base pseudo-joints in fake-joints messages. The `joint_base` flow
+below also applies to `fake_joints` with these endpoint substitutions.
+
 After scene load, this simulator exposes a ROS2 service for teleoperation state:
 
 - `/motion/upper_body_debug` as `std_srvs/srv/SetBool`
@@ -143,7 +154,7 @@ After scene load, this simulator publishes:
 
 The `/joint_states` topic provides the current simulated robot joint state for TeleopServer, ResearchTelemetryServer, or other local ROS2 consumers. Its publish rate is configured by `ros.joint_state_rate_hz` and defaults to 50 Hz.
 
-`/joint_states` should publish only the exported `control_joint_names`, in the same order. Full MuJoCo joint state can be added later on a separate debug topic if needed.
+`/joint_states` and gRPC robot state publish the exported `control_joint_names` in the same order, then append `additional_feedback_joint_names` from the robot config. The default extra joint is `waist_yaw_joint`; its position and velocity come from simulated physics. Additional feedback joints do not become control targets. Full MuJoCo joint state can be added later on a separate debug topic if needed.
 
 The ROS2 node starts when SimulatorServer starts. It also publishes `/motion/status` as `std_msgs/msg/String` at 10 Hz (`mode: IDLE` / `mode: UPPER_BODY_DEBUG`); enabling mode requires loaded robot physics. The `/motion/upper_body_debug` service and `/control_mux/input/teleop/joint_cmd` subscriber should exist before a scene is loaded so TeleopServer can discover the simulator early. `/joint_states` publishes valid robot state after a scene has been loaded.
 
@@ -176,7 +187,7 @@ The upstream reference is:
 - Simulator-owned joint snapshot: `configs/robot_c02_brainco_arms.yaml` (C02 + BrainCo + arms, exported from the teleop runtime)
 - MuJoCo model: `assets/mujoco/CASBOT02_7dof_with_Brainco/CASBOT02_ENCOS_7dof_shell_20251015.xml`
 
-SimulatorServer should use the simulator's exported `control_joint_names` ordering for `/control_mux/input/teleop/joint_cmd`, `/joint_states`, and `SceneConfig.robot_config.joint_names`. A mismatch between simulator robot joints, simulator actuators, and TeleopServer config should be treated as a startup/configuration error, not silently remapped.
+SimulatorServer uses the exported `control_joint_names` ordering for `/control_mux/input/teleop/joint_cmd` and `SceneConfig.robot_config.joint_names`. Joint feedback preserves that prefix and appends `additional_feedback_joint_names`. A mismatch between simulator control joints, simulator actuators, and TeleopServer config is a startup/configuration error.
 
 The simulator-owned copy uses a fixed base for the first implementation. The original TeleopServer asset has a free base, but the `empty` task and first object tasks should not depend on humanoid balance. Non-control movable joints should get weak hold behavior so uncontrolled joints do not drift while the controlled joints follow `/control_mux/input/teleop/joint_cmd`.
 

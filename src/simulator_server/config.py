@@ -62,6 +62,29 @@ class RosConfig:
     on_disable: str
     motion_status_topic: str = "/motion/status"
     motion_status_rate_hz: float = 10.0
+    fake_joint_data_topic: str = "/joint_data"
+    fake_teleoperation_switch_service: str = "/switch_teleoperation"
+    fake_base_joint_names: tuple[str, ...] = (
+        "linear", "linear_y", "angular", "linear_scale", "angular_scale"
+    )
+
+    def __post_init__(self) -> None:
+        if not self.fake_joint_data_topic or not self.fake_teleoperation_switch_service:
+            raise ValueError("fake-joints topic and switch service must be non-empty")
+        if (
+            any(not isinstance(name, str) or not name for name in self.fake_base_joint_names)
+            or len(set(self.fake_base_joint_names)) != len(self.fake_base_joint_names)
+        ):
+            raise ValueError("ros.fake_base_joint_names must contain unique non-empty names")
+        if self.enabled and (
+            self.fake_joint_data_topic.lstrip("/") == self.joint_data_topic.lstrip("/")
+        ):
+            raise ValueError("ROS joint command topics must differ for the two message types")
+        if self.enabled and (
+            self.fake_teleoperation_switch_service.lstrip("/")
+            == self.teleoperation_switch_service.lstrip("/")
+        ):
+            raise ValueError("ROS teleoperation switch services must differ")
 
 
 @dataclass(frozen=True)
@@ -200,6 +223,11 @@ def load_config(path: str | Path) -> AppConfig:
             on_disable=ros.get("on_disable", "hold_last_target"),
             motion_status_topic=ros.get("motion_status_topic", "/motion/status"),
             motion_status_rate_hz=float(ros.get("motion_status_rate_hz", 10.0)),
+            fake_joint_data_topic=ros.get("fake_joint_data_topic", "/joint_data"),
+            fake_teleoperation_switch_service=ros.get(
+                "fake_teleoperation_switch_service", "/switch_teleoperation"
+            ),
+            fake_base_joint_names=_fake_base_joint_names(ros),
         ),
         teleop_server=TeleopServerConfig(
             root=teleop_root,
@@ -235,6 +263,13 @@ def load_config(path: str | Path) -> AppConfig:
         tasks=tasks,
         robot_assets=robot_assets,
     )
+
+
+def _fake_base_joint_names(ros: dict[str, Any]) -> tuple[str, ...]:
+    names = ros.get("fake_base_joint_names", RosConfig.fake_base_joint_names)
+    if not isinstance(names, (list, tuple)):
+        raise ValueError("ros.fake_base_joint_names must be a list")
+    return tuple(names)
 
 
 def _robot_asset_config(

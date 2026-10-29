@@ -49,9 +49,9 @@ class DmControlRuntime(SimulationRuntime):
         self.current_trial_id = ""
         self.sequence = 0
         self._started_at = 0.0
-        self._control_joint_names = load_teleop_robot_config(
-            config.teleop_server
-        ).control_joint_names
+        robot_config = load_teleop_robot_config(config.teleop_server)
+        self._control_joint_names = robot_config.control_joint_names
+        self._additional_feedback_joint_names = robot_config.additional_feedback_joint_names
         self._actuator_ids_by_joint: dict[str, int] = {}
         self._current_robot_type = ""
 
@@ -149,7 +149,7 @@ class DmControlRuntime(SimulationRuntime):
         return self._build_action(command)
 
     def hold_current_position(self) -> RobotJointState | None:
-        state = self._robot_state()
+        state = self._read_joint_state(self._control_joint_names)
         if state is not None:
             for name, position in zip(state.joint_names, state.qpos, strict=True):
                 self.physics.data.ctrl[self._actuator_ids_by_joint[name]] = position
@@ -415,6 +415,10 @@ class DmControlRuntime(SimulationRuntime):
 
         if self.physics is not None:
             model = self.physics.model
+            for name in self._additional_feedback_joint_names:
+                joint_id = self._name2id(name, "joint")
+                if self._joint_qpos_width(joint_id, int(model.jnt_qposadr[joint_id])) != 1:
+                    raise ValueError(f"Feedback joint must have a single position coordinate: {name}")
             for name in joint_names:
                 joint_id = self._name2id(name, "joint")
                 joint_min.append(float(model.jnt_range[joint_id][0]))
@@ -464,9 +468,13 @@ class DmControlRuntime(SimulationRuntime):
         )
 
     def _robot_state(self) -> RobotJointState | None:
+        return self._read_joint_state(
+            self._control_joint_names + self._additional_feedback_joint_names
+        )
+
+    def _read_joint_state(self, joint_names: list[str]) -> RobotJointState | None:
         if self.physics is None or self.current_scene is None:
             return None
-        joint_names = self.current_scene.robot_config.joint_names
         qpos = []
         qvel = []
         model = self.physics.model

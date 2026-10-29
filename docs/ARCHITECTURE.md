@@ -321,6 +321,8 @@ TeleopServer interacts with SimulatorServer through ROS2:
 TeleopServer -> SimulatorServer:
   /motion/upper_body_debug  std_srvs/srv/SetBool
   /control_mux/input/teleop/joint_cmd  crb_ros_msg/msg/UpperJointData
+  /switch_teleoperation    std_srvs/srv/SetBool
+  /joint_data              sensor_msgs/msg/JointState
 
 SimulatorServer -> ROS2:
   /joint_states          sensor_msgs/JointState
@@ -341,15 +343,32 @@ SimulatorServer -> ROS2:
 
 `/joint_states`:
 
-- publishes only TeleopServer control joints
-- order matches `control_joint_names`
+- publishes TeleopServer control joints followed by `additional_feedback_joint_names`
+- preserves `control_joint_names` order, then appends configured feedback joints
+- includes measured `waist_yaw_joint` position and velocity by default; gRPC robot state uses the same list
+- command validation, actuators, and `SceneConfig.robot_config.joint_names` still use control joints only
 - default rate is `ros.joint_state_rate_hz`, currently 50 Hz
 - publishes valid robot state after scene load
 
-The command type is `crb_ros_msg/msg/UpperJointData`, matching TeleopServer's
-`upper_body_joint_position` profile. Only named position targets drive the
-actuators; trajectory timing and vel_scale are not modeled. This fixed-base
-stage does not consume `/control_mux/input/teleop/cmd_vel`.
+The `joint_base` command type is `crb_ros_msg/msg/UpperJointData`, matching
+TeleopServer's `upper_body_joint_position` profile. The `fake_joints` interface
+accepts `sensor_msgs/msg/JointState` on `/joint_data`, matching the current `RL`
+branch C02 `joint_base_fake_joints` profile. Both interfaces exist concurrently
+and use the same `CommandBuffer`; use one teleop transport at a time.
+`/switch_teleoperation` is an alias for the same enable/disable operation and
+publishes the same motion status. Both services require loaded physics to enable.
+
+Fake-joints frames are checked for matching lengths, duplicate names, and
+finite positions before removing `ros.fake_base_joint_names` for the fixed
+base. Remaining names and positions pass through normal control-joint
+validation. The default ignored names are `linear`, `linear_y`, `angular`,
+`linear_scale`, and `angular_scale`; none may collide with a control joint.
+Additional endpoints are configured by `ros.fake_joint_data_topic` and
+`ros.fake_teleoperation_switch_service`.
+
+Only named position targets drive the actuators; trajectory timing and
+vel_scale are not modeled. This fixed-base stage does not consume
+`/control_mux/input/teleop/cmd_vel` or move the base from pseudo-joints.
 
 `/motion/status` publishes `std_msgs/msg/String` at 10 Hz and on mode changes.
 Its bounded `mode:` field is `UPPER_BODY_DEBUG` when enabled, otherwise `IDLE`.

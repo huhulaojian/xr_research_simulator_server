@@ -4,6 +4,9 @@
 robot_type: CASBOT_02_7DA
 end_effector_type: brainco_hand
 control_scope: arms
+# Appended to ROS and gRPC joint feedback; these are not command targets.
+additional_feedback_joint_names:
+- waist_yaw_joint
 control_joint_names:
 - left_shoulder_pitch_joint
 - left_shoulder_roll_joint

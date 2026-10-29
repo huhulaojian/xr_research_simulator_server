@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +12,7 @@ from simulator_server.config import TeleopServerConfig
 @dataclass(frozen=True)
 class TeleopRobotConfig:
     control_joint_names: list[str]
+    additional_feedback_joint_names: list[str] = field(default_factory=list)
 
 
 def load_teleop_robot_config(config: TeleopServerConfig) -> TeleopRobotConfig:
@@ -32,7 +33,20 @@ def load_teleop_robot_config(config: TeleopServerConfig) -> TeleopRobotConfig:
         seen.add(item)
         joint_names.append(item)
 
-    return TeleopRobotConfig(control_joint_names=joint_names)
+    feedback_names = data.get("additional_feedback_joint_names", [])
+    if not isinstance(feedback_names, list):
+        raise ValueError(f"additional_feedback_joint_names must be a list in {config.robot_config}")
+    for name in feedback_names:
+        if not isinstance(name, str) or not name:
+            raise ValueError(f"Invalid feedback joint name in {config.robot_config}: {name!r}")
+        if name in seen:
+            raise ValueError(f"Duplicate feedback joint name in {config.robot_config}: {name}")
+        seen.add(name)
+
+    return TeleopRobotConfig(
+        control_joint_names=joint_names,
+        additional_feedback_joint_names=feedback_names,
+    )
 
 
 def _load_yaml(path: Path) -> dict[str, Any]:

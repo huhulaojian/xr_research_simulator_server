@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import math
 import threading
 from typing import Any
+
+from loguru import logger
 
 from simulator_server.config import RosConfig
 from simulator_server.control.command_buffer import CommandBuffer
@@ -18,6 +21,12 @@ class RosBridge:
         self.config = config
         self.command_buffer = command_buffer
         self.engine = engine
+        self._fake_base_joint_names = set(config.fake_base_joint_names)
+        collisions = self._fake_base_joint_names.intersection(command_buffer.control_joint_names)
+        if collisions:
+            raise ValueError(
+                f"Fake base pseudo-joints collide with control joints: {sorted(collisions)}"
+            )
         self._rclpy: Any | None = None
         self._node: Any | None = None
         self._executor: Any | None = None
@@ -54,9 +63,20 @@ class RosBridge:
             self._handle_joint_data,
             10,
         )
+        self._node.create_subscription(
+            JointState,
+            self.config.fake_joint_data_topic,
+            self._handle_fake_joint_data,
+            10,
+        )
         self._node.create_service(
             SetBool,
             self.config.teleoperation_switch_service,
+            self._handle_switch_teleoperation,
+        )
+        self._node.create_service(
+            SetBool,
+            self.config.fake_teleoperation_switch_service,
             self._handle_switch_teleoperation,
         )
         publish_period = 1.0 / self.config.joint_state_rate_hz
@@ -117,6 +137,26 @@ class RosBridge:
             list(message.name),
             [float(value) for value in message.position],
         )
+
+    def _handle_fake_joint_data(self, message) -> None:
+        # Validate the complete wire frame before removing fixed-base channels.
+        # Otherwise malformed or duplicate pseudo-joints could disappear here.
+        names = list(message.name)
+        positions = [float(value) for value in message.position]
+        if (
+            len(names) != len(positions)
+            or len(names) != len(set(names))
+            or any(not math.isfinite(value) for value in positions)
+        ):
+            logger.warning("Rejected malformed fake-joints command")
+            return
+        joint_names = []
+        joint_positions = []
+        for name, position in zip(names, positions, strict=True):
+            if name not in self._fake_base_joint_names:
+                joint_names.append(name)
+                joint_positions.append(position)
+        self.command_buffer.submit(joint_names, joint_positions)
 
     def _publish_joint_states(self) -> None:
         if self._joint_state_publisher is None or self._node is None:

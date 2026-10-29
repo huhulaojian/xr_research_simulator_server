@@ -59,7 +59,7 @@ The existing teleop server already uses ROS2 to control the real robot or simula
 - Hold the last target and continue physical simulation when teleoperation is disabled.
 - Hold the last accepted target on command timeout.
 - Enforce `control.max_target_jump` to protect against sudden command discontinuities.
-- Publish `/joint_states` for TeleopServer control joints only after scene load. The default publish rate is 50 Hz and is configured by `ros.joint_state_rate_hz`.
+- Publish `/joint_states` for TeleopServer control joints plus configured additional feedback joints after scene load. The default publish rate is 50 Hz and is configured by `ros.joint_state_rate_hz`.
 - Start the ROS2 node when SimulatorServer starts so `/motion/upper_body_debug` can be discovered before scene load.
 - Require ROS2 for normal startup. If ROS2 is unavailable, startup should fail.
 
@@ -71,15 +71,38 @@ These topics are optional and best treated as fire-and-forget data taps. The sim
 ## Current TeleopServer Integration
 
 The supported initial assembly is `CASBOT_02_7DA + brainco_hand + arms`, with
-38 controlled joints and a fixed base. TeleopServer keeps its existing
-`upper_body_joint_position` ROS profile. Set `teleop.is_debug: false` in
-TeleopServer to enable ROS output, then select this exact assembly/scope from
-`ListRobots`; remembered selections can otherwise choose a different assembly.
+38 controlled joints and a fixed base. The bridge exposes both ROS interfaces
+at startup, matching `xr_teleop_server_lite` branch `RL`:
 
-The bridge subscribes to `crb_ros_msg/msg/UpperJointData` and applies its named
-`position` targets through existing position actuators. `time_ref` and
-`vel_scale` do not implement a motion trajectory controller in this simulator.
-The fixed-base implementation does not consume the base Twist command.
+| Teleop transport / profile | Command topic and type | SetBool service |
+| --- | --- | --- |
+| `fake_joints` / `joint_base_fake_joints` (current C02 cartesian/joint selection) | `/joint_data`, `sensor_msgs/msg/JointState` | `/switch_teleoperation` |
+| `joint_base` / `upper_body_joint_position` | `/control_mux/input/teleop/joint_cmd`, `crb_ros_msg/msg/UpperJointData` | `/motion/upper_body_debug` |
+
+Both services update the same teleoperation state; both command topics use the
+same command buffer, measured-position hold, jump limit, and timeout policy.
+Use one teleop transport at a time. Both receive measured `/joint_states`
+feedback, including the configured additional waist feedback.
+
+Set `teleop.is_debug: false` in TeleopServer to enable ROS output, then select
+this exact assembly/scope from `ListRobots`; remembered selections can otherwise
+choose a different assembly. The current `RL` configuration can be used as-is;
+no TeleopServer profile change is needed.
+
+The fake-joints message can contain only control joints or append base
+pseudo-joints. `ros.fake_base_joint_names` lists the channels validated and
+ignored for the fixed base (defaults: `linear`, `linear_y`, `angular`,
+`linear_scale`, `angular_scale`). Unknown names, duplicate names, non-finite
+values, missing control joints, and mismatched lengths remain invalid.
+`ros.fake_joint_data_topic` and `ros.fake_teleoperation_switch_service` configure
+the additional endpoints. TeleopServer's relative `joint_data` resolves to
+`/joint_data` in its default root namespace; adjust the simulator topic when
+using a namespace.
+
+Both interfaces apply named `position` targets through existing position
+actuators. `UpperJointData.time_ref` and `vel_scale` do not implement a motion
+trajectory controller in this simulator. The fixed-base implementation does
+not consume the base Twist command or move the base from pseudo-joints.
 
 The arm position actuators use `kp=300` and per-joint `damping=30` to
 reduce following lag; other joints retain their existing settings. Restart or
@@ -91,7 +114,7 @@ It receives the teleop input topic directly; it does not simulate control_mux
 arbitration.
 
 `/motion/status` (`std_msgs/msg/String`) is published at 10 Hz and immediately
-after successful mode changes. Its `mode:` field is `UPPER_BODY_DEBUG` while
+after successful mode changes through either service. Its `mode:` field is `UPPER_BODY_DEBUG` while
 teleoperation is enabled and `IDLE` otherwise. Mode entry fails before a real
 robot scene is loaded. StopTeleop confirms mode exit through this status topic.
 
@@ -138,7 +161,7 @@ Default MuJoCo model:
   assets/mujoco/CASBOT02_7dof_with_Brainco/CASBOT02_ENCOS_7dof_shell_20251015.xml
 ```
 
-SimulatorServer should use the simulator's exported `control_joint_names` ordering for `/control_mux/input/teleop/joint_cmd`, `/joint_states`, and `SceneConfig.robot_config.joint_names`. A mismatch should be treated as a configuration error.
+SimulatorServer uses the exported `control_joint_names` ordering for `/control_mux/input/teleop/joint_cmd` and `SceneConfig.robot_config.joint_names`. ROS `/joint_states` and gRPC robot state append `additional_feedback_joint_names` from the same robot config, currently `waist_yaw_joint`, after the control joints. These additional joints report measured position and velocity without becoming command targets. A control joint mismatch is a configuration error.
 
 `LoadTask(robot_type, task_type)` selects the robot MJCF from
 `robot_assets[robot_type]` in `configs/simulator_server.yaml`. The legacy

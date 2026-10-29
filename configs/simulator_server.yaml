@@ -18,10 +18,16 @@ ros:
   joint_data_topic: "/control_mux/input/teleop/joint_cmd"
   joint_states_topic: "/joint_states"
   joint_state_rate_hz: 50
+  # Control joints followed by robot config additional_feedback_joint_names.
   joint_states_publish_joints: "control"
   teleoperation_switch_service: "/motion/upper_body_debug"
   motion_status_topic: "/motion/status"
   motion_status_rate_hz: 10
+  # fake_joints runs alongside joint_base and shares its control state/feedback.
+  fake_joint_data_topic: "/joint_data"
+  fake_teleoperation_switch_service: "/switch_teleoperation"
+  # Validated but ignored by this fixed-base simulator; all other names must be control joints.
+  fake_base_joint_names: [linear, linear_y, angular, linear_scale, angular_scale]
   joint_command_mode: "position"
   joint_data_requires_names: true
   command_application: "actuator_control"
