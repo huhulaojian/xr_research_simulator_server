@@ -11,7 +11,7 @@ from loguru import logger
 
 from simulator_server.config import AppConfig
 from simulator_server.control.command import CommandBufferSnapshot
-from simulator_server.robots.teleop_config import load_teleop_robot_config
+from simulator_server.robots.robot_config import load_robot_config
 from simulator_server.runtime.base import (
     ObjectConfigState,
     ObjectPoseState,
@@ -49,14 +49,20 @@ class DmControlRuntime(SimulationRuntime):
         self.current_trial_id = ""
         self.sequence = 0
         self._started_at = 0.0
-        robot_config = load_teleop_robot_config(config.teleop_server)
+        robot_config = load_robot_config(config, config.default_robot_type)
         self._control_joint_names = robot_config.control_joint_names
         self._additional_feedback_joint_names = robot_config.additional_feedback_joint_names
+        self._initial_joint_positions = robot_config.initial_joint_positions
         self._actuator_ids_by_joint: dict[str, int] = {}
         self._current_robot_type = ""
 
     def load_task(self, robot_type: str, task_type: str, task: TaskAdapter) -> SceneConfigState:
+        self._robot_asset(robot_type)
+        robot_config = load_robot_config(self.config, robot_type)
         self._current_robot_type = robot_type
+        self._control_joint_names = robot_config.control_joint_names
+        self._additional_feedback_joint_names = robot_config.additional_feedback_joint_names
+        self._initial_joint_positions = robot_config.initial_joint_positions
         task_config = task.task_config
         mjcf_path = self._resolve_mjcf_path(task_config)
         self.task = task
@@ -67,6 +73,7 @@ class DmControlRuntime(SimulationRuntime):
             self._build_actuator_map()
             self.environment = self._build_environment(self.physics, task)
             self.environment.reset()
+            self._apply_robot_initial_positions()
             scene = self._build_scene_config_from_physics(robot_type, task_type, task_config)
             self.current_scene = scene
             self._apply_object_initial_poses()
@@ -103,9 +110,11 @@ class DmControlRuntime(SimulationRuntime):
         np.random.seed(random_seed)
         if self.environment is not None:
             self.environment.reset()
+            self._apply_robot_initial_positions()
             self._apply_object_initial_poses()
         elif self.physics is not None:
             self.physics.reset()
+            self._apply_robot_initial_positions()
             self._apply_object_initial_poses()
         return self.current_scene
 
@@ -164,8 +173,15 @@ class DmControlRuntime(SimulationRuntime):
         if self.environment is None:
             raise RuntimeError("Cannot reset before loading a dm_control environment")
         time_step = self.environment.reset()
+        self._apply_robot_initial_positions()
         self._apply_object_initial_poses()
         return time_step
+
+    def _apply_robot_initial_positions(self) -> None:
+        for name, position in self._initial_joint_positions.items():
+            self.physics.named.data.qpos[name] = position
+        if self._initial_joint_positions:
+            self.physics.forward()
 
     def _resolve_mjcf_path(self, task_config: dict[str, Any]) -> Path:
         if task_config.get("scene_body_path"):
@@ -409,7 +425,7 @@ class DmControlRuntime(SimulationRuntime):
         task_type: str,
         task_config: dict[str, Any],
     ) -> SceneConfigState:
-        joint_names = list(self._control_joint_names)
+        joint_names = self._control_joint_names + self._additional_feedback_joint_names
         joint_min = []
         joint_max = []
 
@@ -443,15 +459,16 @@ class DmControlRuntime(SimulationRuntime):
         task_type: str,
         task_config: dict[str, Any],
     ) -> SceneConfigState:
+        joint_names = self._control_joint_names + self._additional_feedback_joint_names
         return SceneConfigState(
             scene_id=task_config.get("scene_id", task_type),
             task_type=task_type,
             robot_type=robot_type,
             robot_config=RobotConfigState(
                 robot_type=robot_type,
-                joint_names=list(self._control_joint_names),
-                joint_min=[0.0] * len(self._control_joint_names),
-                joint_max=[0.0] * len(self._control_joint_names),
+                joint_names=joint_names,
+                joint_min=[0.0] * len(joint_names),
+                joint_max=[0.0] * len(joint_names),
             ),
             objects=self._task_object_configs()
             or [

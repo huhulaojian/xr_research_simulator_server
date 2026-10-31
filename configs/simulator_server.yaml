@@ -46,25 +46,12 @@ control:
 scene_composition:
   fixed_base: true
 
-teleop_server:
-  root: "/home/robbie/projects/xr_teleop_server_lite"
-  robot_config: "configs/robot_c02_brainco_arms.yaml"
-  joint_names_source: "control_joint_names"
-  require_joint_name_alignment: true
-
-robot_asset:
-  robot_type: "CASBOT_02_7DA"
-  source: "assets/robots/CASBOT02_7dof_with_Brainco/CASBOT02_ENCOS_7dof_shell_20251015.xml"
-  upstream_reference: "/home/robbie/projects/xr_teleop_server_lite/assets/mujoco/CASBOT02_7dof_with_Brainco/CASBOT02_ENCOS_7dof_shell_20251015.xml"
-  actuator_mode: "position"
-  base_offset: [0.0, 0.0, 0.88]
-
-robot_assets:
-  CASBOT_02_7DA:
-    source: "assets/robots/CASBOT02_7dof_with_Brainco/CASBOT02_ENCOS_7dof_shell_20251015.xml"
-    upstream_reference: "/home/robbie/projects/xr_teleop_server_lite/assets/mujoco/CASBOT02_7dof_with_Brainco/CASBOT02_ENCOS_7dof_shell_20251015.xml"
-    actuator_mode: "position"
-    base_offset: [0.0, 0.0, 0.88]
+# Model assets, joint contracts, initial poses and feedback topics live in these files.
+robots:
+  default: "CASBOT_02_7DA"
+  configs:
+    - "configs/robot_c02_brainco_arms.yaml"
+    - "configs/robot_w1_f90_arms.yaml"
 
 tasks:
   registry:

@@ -57,7 +57,7 @@ src/simulator_server/
       ROS2 service/subscriber/publisher bridge.
 
   robots/
-    teleop_config.py
+    robot_config.py
       Reads the local exported robot config and `control_joint_names`.
     validation.py
       Validates simulator-owned robot XML joints and actuators.
@@ -127,7 +127,8 @@ mode uses dm_control's own clock with the same configured timestep.
 
 - `/control_mux/input/teleop/joint_cmd` must include joint names.
 - command names are validated against the exported `control_joint_names`.
-- duplicate, missing, unknown, or non-finite joint values are rejected.
+- empty, duplicate, unknown, non-finite, or mismatched name/position frames are rejected.
+- named subsets require `allow_partial_commands` and an existing hold target; otherwise missing joints are rejected.
 - large target jumps are rejected using `control.max_target_jump`.
 - command timeout marks the stream stale but holds the last accepted target.
 - commands are accepted only when teleoperation is enabled.
@@ -250,11 +251,9 @@ assets/robots/CASBOT02_7dof_with_Brainco/
   meshes/
 ```
 
-The upstream reference is TeleopServer:
-
-```text
-/home/robbie/projects/xr_teleop_server_lite
-```
+The upstream reference is `xr_teleop_server_lite/assets/mujoco/`, recorded only
+as provenance comments in the local robot files. Runtime configuration has no
+TeleopServer checkout path or external file lookup.
 
 The simulator-owned copy intentionally differs from TeleopServer assets:
 
@@ -263,12 +262,24 @@ The simulator-owned copy intentionally differs from TeleopServer assets:
 
 TeleopServer does not need MuJoCo actuators, so actuator edits should stay in
 the simulator-owned copy. `scripts/patch_robot_actuators.py` can regenerate the
-position actuator block from TeleopServer robot config.
+position actuator block from the local robot config.
+
+Pass the local snapshot with `--robot-config configs/robot_c02_brainco_arms.yaml`
+and the local model with `--robot-xml` when using this script.
 
 `LoadTask(robot_type, task_type)` selects the robot MJCF from
 `AppConfig.robot_assets[robot_type]`. Unknown robot types fail the load request
 instead of silently using the default C02 asset. Object task scenes are composed
 into the selected robot MJCF before `dm_control` loading.
+
+The YAML entry point lists `robots.default` and `robots.configs`; each robot
+file owns its asset, joint contract, initial pose, and feedback topic mapping.
+`robots.default` becomes `AppConfig.default_robot_type`; the catalog is the
+single source for model selection, including viewer startup. Robot configuration
+is read by `robots/robot_config.py` with a fixed `control_joint_names` field.
+Startup validates each asset against its own control list. Runtime load selects
+that list and pose, and the engine reconfigures the existing command buffer
+under the scene lock so ROS callbacks retain the same buffer object.
 
 ## Empty Task
 
@@ -339,14 +350,16 @@ SimulatorServer -> ROS2:
 - must include `name`
 - `position` is joint-space position target
 - names are indexed against the exported `control_joint_names`
-- unknown, duplicate, missing, non-finite, or large-jump commands are rejected
+- empty, unknown, duplicate, non-finite, mismatched-length, or large-jump commands are rejected
+- named subsets preserve omitted targets when the robot enables `allow_partial_commands` and a hold target exists
 
 `/joint_states`:
 
 - publishes TeleopServer control joints followed by `additional_feedback_joint_names`
 - preserves `control_joint_names` order, then appends configured feedback joints
 - includes measured `waist_yaw_joint` position and velocity by default; gRPC robot state uses the same list
-- command validation, actuators, and `SceneConfig.robot_config.joint_names` still use control joints only
+- `SceneConfig.robot_config.joint_names` and joint limits describe the same full feedback list as gRPC robot state (39 joints on C02)
+- command validation, command buffer holds, and control actuators still use only `control_joint_names` (38 joints on C02)
 - default rate is `ros.joint_state_rate_hz`, currently 50 Hz
 - publishes valid robot state after scene load
 
@@ -375,9 +388,31 @@ Its bounded `mode:` field is `UPPER_BODY_DEBUG` when enabled, otherwise `IDLE`.
 Mode entry requires loaded robot physics. The service and periodic status are
 both required for TeleopServer's mode entry and exit confirmation.
 
-The fixed initial assembly is C02 + BrainCo + arms (38 joints). Its local
-`configs/robot_c02_brainco_arms.yaml` is a snapshot of the teleop runtime joint
-map. Loading, trial reset, and viewer reset require disabled teleoperation;
+Supported assemblies are C02 + BrainCo + arms (38 control joints) and
+W1 + F90 + arms (20 control joints). Their local `configs/robot_*.yaml` files
+snapshot the teleop runtime joint maps. Both enable `allow_partial_commands`
+for acquisition, reset/stop and headless control. Omitted joints hold their
+previous target, seeded from measured positions when control is enabled.
+Both ROS interfaces share this policy. Empty, base-only, unknown, duplicate,
+non-finite and excessive-jump commands remain invalid; C02 waist yaw is
+feedback-only and cannot be commanded. Configurations without partial commands
+enabled still require complete frames.
+
+Robot `joint_state_topics` adds measured feedback publishers alongside
+`/joint_states`. Both robots publish aggregated `/joint_state`. W1 additionally
+publishes `/robot/left/joint_states` and `/robot/right/joint_states` for Teleop
+Lite's `articulated_w1_joint_states` profile. Each split packet contains exactly
+seven arm joints; head, waist, lift, and gripper channels remain on the aggregated
+topics. All packets use one physics snapshot and timestamp. Robot type and
+joint feedback are read together under the engine lock; after a scene switch,
+publishers only emit feedback for the current robot.
+
+W1's model uses teleop names for the primary lift and gripper drivers, while
+preserving the source lift and four-bar equality constraints. Initial positions
+include passive linkage coordinates so load/reset starts with satisfied
+constraints. Source lift and waist limits remain in effect (0.48 m / 0.34 rad).
+
+Loading, trial reset, and viewer reset require disabled teleoperation;
 they clear old commands and seed both actuator hold and jump checks from the
 reset measured pose. Mode re-entry also seeds from measured pose. Physics
 continues while control is stopped or a command is stale.

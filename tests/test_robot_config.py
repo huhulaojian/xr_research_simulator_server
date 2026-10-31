@@ -2,21 +2,13 @@ from pathlib import Path
 
 import pytest
 
-from simulator_server.config import TeleopServerConfig
-from simulator_server.robots.teleop_config import load_teleop_robot_config
+from simulator_server.robots.robot_config import read_robot_config
 
 
-def test_load_teleop_robot_config_reads_control_joint_names(tmp_path: Path):
+def test_read_robot_config_reads_control_joint_names(tmp_path: Path):
     path = tmp_path / "robot.yaml"
     path.write_text("control_joint_names: [joint_a, joint_b]\n", encoding="utf-8")
-    config = TeleopServerConfig(
-        root=tmp_path,
-        robot_config=path,
-        joint_names_source="control_joint_names",
-        require_joint_name_alignment=True,
-    )
-
-    robot_config = load_teleop_robot_config(config)
+    robot_config = read_robot_config(path)
 
     assert robot_config.control_joint_names == ["joint_a", "joint_b"]
     assert robot_config.additional_feedback_joint_names == []
@@ -36,6 +28,22 @@ def test_reject_invalid_additional_feedback_joints(tmp_path, feedback, error):
     path.write_text(
         f"control_joint_names: [joint_a]\nadditional_feedback_joint_names: {feedback}\n"
     )
-    config = TeleopServerConfig(tmp_path, path, "control_joint_names", True)
     with pytest.raises(ValueError, match=error):
-        load_teleop_robot_config(config)
+        read_robot_config(path)
+
+
+@pytest.mark.parametrize("extra, error", [
+    ({"allow_partial_commands": "true"}, "must be a boolean"),
+    ({"initial_joint_positions": []}, "must be a mapping"),
+    ({"initial_joint_positions": {"joint_a": float("nan")}}, "Invalid initial"),
+    ({"joint_state_topics": []}, "must be a mapping"),
+    ({"joint_state_topics": {"/state": ["unknown"]}}, "Invalid joint_state_topics"),
+    ({"joint_state_topics": {"/state": ["joint_a", "joint_a"]}}, "Invalid joint_state_topics"),
+])
+def test_invalid_robot_initial_pose_and_feedback_config(tmp_path, extra, error):
+    import yaml
+
+    path = tmp_path / "robot.yaml"
+    path.write_text(yaml.safe_dump({"control_joint_names": ["joint_a"], **extra}))
+    with pytest.raises(ValueError, match=error):
+        read_robot_config(path)

@@ -8,7 +8,7 @@ import pytest
 from simulator_server.config import load_config
 from simulator_server.control.command_buffer import CommandBuffer
 from simulator_server.core.engine import SimulationEngine
-from simulator_server.robots.teleop_config import load_teleop_robot_config
+from simulator_server.robots.robot_config import load_robot_config
 from simulator_server.runtime.dm_control_runtime import DmControlRuntime
 from simulator_server.viewer import CommandBufferPolicy, ViewerEnvironment
 
@@ -19,7 +19,7 @@ def test_loaded_physics_and_viewer_steps_use_configured_timestep(timestep):
     config = replace(config, simulation=replace(
         config.simulation, timestep=timestep, physics_rate_hz=1 / timestep
     ))
-    joints = load_teleop_robot_config(config.teleop_server).control_joint_names
+    joints = load_robot_config(config, config.default_robot_type).control_joint_names
     engine = SimulationEngine(
         config, DmControlRuntime(config),
         CommandBuffer(joints, max_target_jump=0.25, command_timeout_sec=0.25),

@@ -12,7 +12,7 @@ from simulator_server.config import load_config, parse_args
 from simulator_server.control.command_buffer import CommandBuffer
 from simulator_server.core.engine import SimulationEngine
 from simulator_server.generated import research_simulation_pb2_grpc
-from simulator_server.robots.teleop_config import load_teleop_robot_config
+from simulator_server.robots.robot_config import load_robot_config
 from simulator_server.robots.validation import validate_robot_asset
 from simulator_server.ros.bridge import RosBridge
 from simulator_server.runtime.dm_control_runtime import DmControlRuntime
@@ -30,21 +30,20 @@ class AppComponents:
 
 def _load_and_validate_config(args):
     config = load_config(args.config)
-    teleop_robot_config = load_teleop_robot_config(config.teleop_server)
-    for robot_asset in config.robot_assets.values():
+    for robot_type, robot_asset in config.robot_assets.items():
+        robot_config = load_robot_config(config, robot_type)
         validate_robot_asset(
             robot_asset.source,
-            teleop_robot_config.control_joint_names,
+            robot_config.control_joint_names,
             require_actuators=config.control.require_actuators,
         )
-    return config, teleop_robot_config
+    return config, load_robot_config(config, config.default_robot_type)
 
 
 def _build_components(args) -> AppComponents:
-    config, _ = _load_and_validate_config(args)
-    teleop_robot_config = load_teleop_robot_config(config.teleop_server)
+    config, robot_config = _load_and_validate_config(args)
     command_buffer = CommandBuffer(
-        teleop_robot_config.control_joint_names,
+        robot_config.control_joint_names,
         max_target_jump=config.control.max_target_jump,
         command_timeout_sec=config.control.command_timeout_sec,
         require_names=config.ros.joint_data_requires_names,
@@ -96,15 +95,16 @@ def main() -> None:
     configure_logging()
     args = parse_args()
     components = _build_components(args)
+    viewer_robot_type = args.viewer_robot_type or components.config.default_robot_type
     if args.viewer_only:
         run_viewer(
             components.engine,
             task_type=args.viewer_task,
-            robot_type=args.viewer_robot_type,
+            robot_type=viewer_robot_type,
         )
         return
     if args.viewer:
-        load_viewer_task(components.engine, args.viewer_task, args.viewer_robot_type)
+        load_viewer_task(components.engine, args.viewer_task, viewer_robot_type)
         server_thread = threading.Thread(
             target=lambda: asyncio.run(serve(components, start_headless_driver=False)),
             name="simulator-server",
@@ -114,7 +114,7 @@ def main() -> None:
         run_viewer(
             components.engine,
             task_type=args.viewer_task,
-            robot_type=args.viewer_robot_type,
+            robot_type=viewer_robot_type,
             load_task=False,
         )
         return

@@ -484,8 +484,8 @@ Recommended next order:
 
 Current server-side tuning item:
 
-- Adjust robot base height through each `robot_assets.<robot_type>.base_offset`
-  in `configs/simulator_server.yaml`. This offset is robot-specific and is
+- Adjust robot base height through `asset.base_offset` in each referenced robot config
+  listed by `robots.configs` in `configs/simulator_server.yaml`. This offset is robot-specific and is
   applied only to the selected robot's top-level MJCF bodies. Task tables,
   objects, goal zones, failure zones, and initial poses should be defined
   directly in task XML/YAML world coordinates.

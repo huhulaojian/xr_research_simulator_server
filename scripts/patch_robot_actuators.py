@@ -8,15 +8,15 @@ import yaml
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Add simulator-owned MuJoCo position actuators for teleop control joints."
+        description="Add simulator-owned MuJoCo position actuators for local robot control joints."
     )
     parser.add_argument("--robot-xml", required=True, type=Path)
-    parser.add_argument("--teleop-config", required=True, type=Path)
+    parser.add_argument("--robot-config", required=True, type=Path)
     parser.add_argument("--joint-key", default="control_joint_names")
     parser.add_argument("--kp", default=80.0, type=float)
     args = parser.parse_args()
 
-    joint_names = load_joint_names(args.teleop_config, args.joint_key)
+    joint_names = load_joint_names(args.robot_config, args.joint_key)
     patch_robot_xml(args.robot_xml, joint_names, args.kp)
 
 

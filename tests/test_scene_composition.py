@@ -10,7 +10,6 @@ from simulator_server.config import (
     ServerConfig,
     SimulationConfig,
     TelemetryConfig,
-    TeleopServerConfig,
 )
 from simulator_server.runtime.dm_control_runtime import DmControlRuntime
 
@@ -140,18 +139,7 @@ def _app_config(tmp_path: Path, robot_config: Path, robot_xml: Path) -> AppConfi
             accept_joint_data_only_when_teleoperation_enabled=True,
             on_disable="hold_last_target",
         ),
-        teleop_server=TeleopServerConfig(
-            root=tmp_path,
-            robot_config=robot_config,
-            joint_names_source="control_joint_names",
-            require_joint_name_alignment=True,
-        ),
-        robot_asset=RobotAssetConfig(
-            source=robot_xml,
-            upstream_reference=robot_xml,
-            actuator_mode="position",
-            base_offset=(0.0, 0.0, 0.25),
-        ),
+        default_robot_type="test_robot",
         control=ControlConfig(
             mode="position",
             max_target_jump=0.25,
@@ -169,10 +157,10 @@ def _app_config(tmp_path: Path, robot_config: Path, robot_xml: Path) -> AppConfi
         robot_assets={
             "test_robot": RobotAssetConfig(
                 source=robot_xml,
-                upstream_reference=robot_xml,
                 actuator_mode="position",
                 base_offset=(0.0, 0.0, 0.25),
                 robot_type="test_robot",
+                robot_config=robot_config,
             )
         },
     )

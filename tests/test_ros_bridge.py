@@ -9,8 +9,8 @@ import pytest
 from simulator_server.config import load_config
 from simulator_server.control.command_buffer import CommandBuffer
 from simulator_server.core.engine import SimulationEngine
-from simulator_server.proto_convert import robot_state_to_pb
-from simulator_server.robots.teleop_config import load_teleop_robot_config
+from simulator_server.proto_convert import robot_state_to_pb, scene_config_to_pb
+from simulator_server.robots.robot_config import load_robot_config
 from simulator_server.ros.bridge import RosBridge
 from simulator_server.runtime.dm_control_runtime import DmControlRuntime
 
@@ -18,7 +18,7 @@ from simulator_server.runtime.dm_control_runtime import DmControlRuntime
 @pytest.fixture
 def simulator():
     config = load_config("configs/simulator_server.yaml")
-    joints = load_teleop_robot_config(config.teleop_server).control_joint_names
+    joints = load_robot_config(config, config.default_robot_type).control_joint_names
     buffer = CommandBuffer(joints, max_target_jump=0.25, command_timeout_sec=0.25)
     runtime = DmControlRuntime(config)
     engine = SimulationEngine(config, runtime, buffer)
@@ -129,7 +129,11 @@ def test_waist_feedback_is_measured_and_does_not_change_control(
     control_names = list(engine.command_buffer.control_joint_names)
     assert len(control_names) == 38
     assert "waist_yaw_joint" not in control_names
-    assert scene.robot_config.joint_names == control_names
+    feedback_names = control_names + ["waist_yaw_joint"]
+    scene_message = scene_config_to_pb(scene)
+    assert list(scene_message.robot_config.joint_names) == feedback_names
+    assert len(scene_message.robot_config.joint_min) == 39
+    assert len(scene_message.robot_config.joint_max) == 39
     assert _switch(bridge, True).success
     targets = list(engine.command_buffer.snapshot().target_positions)
     joint_command_handler(bridge, SimpleNamespace(name=control_names, position=targets))
@@ -137,6 +141,10 @@ def test_waist_feedback_is_measured_and_does_not_change_control(
 
     physics = engine.runtime.physics
     waist_id = physics.model.name2id("waist_yaw_joint", "joint")
+    np.testing.assert_allclose(
+        [scene_message.robot_config.joint_min[-1], scene_message.robot_config.joint_max[-1]],
+        physics.model.jnt_range[waist_id],
+    )
     qpos_addr = physics.model.jnt_qposadr[waist_id]
     qvel_addr = physics.model.jnt_dofadr[waist_id]
     physics.data.qpos[qpos_addr] = 0.3
@@ -144,7 +152,7 @@ def test_waist_feedback_is_measured_and_does_not_change_control(
     physics.forward()
     engine._step_locked()
     state = engine.get_latest_frame_sync().robot
-    assert state.joint_names == control_names + ["waist_yaw_joint"]
+    assert state.joint_names == feedback_names
     assert len(state.qpos) == len(state.qvel) == 39
     assert state.qpos[-1] == physics.data.qpos[qpos_addr]
     assert state.qvel[-1] == physics.data.qvel[qvel_addr]
@@ -168,14 +176,30 @@ def test_waist_feedback_is_measured_and_does_not_change_control(
     assert message.position == state.qpos
     assert message.velocity == state.qvel
     pb_state = robot_state_to_pb(state)
+    assert list(pb_state.joint_names) == list(scene_message.robot_config.joint_names)
     assert list(pb_state.joint_names) == state.joint_names
     np.testing.assert_allclose(pb_state.qpos, state.qpos)
     np.testing.assert_allclose(pb_state.qvel, state.qvel)
 
     assert _switch(bridge, False).success
-    asyncio.run(engine.reset_trial({"task_type": task_type}, 12))
+    reset_scene = asyncio.run(engine.reset_trial({"task_type": task_type}, 12))
+    assert scene_config_to_pb(reset_scene).robot_config == scene_message.robot_config
     assert len(engine.runtime.hold_current_position().qpos) == 38
+    assert engine.command_buffer.control_joint_names == control_names
+    engine._step_locked()
+    reset_state = robot_state_to_pb(engine.get_latest_frame_sync().robot)
+    assert list(reset_state.joint_names) == feedback_names
+    assert len(reset_state.qpos) == len(reset_state.qvel) == 39
     assert _switch(bridge, True).success
+
+
+def test_placeholder_scene_includes_additional_feedback_configuration(simulator):
+    engine, _ = simulator
+    scene = engine.runtime._build_placeholder_scene_config("CASBOT_02_7DA", "empty", {})
+    assert scene.robot_config.joint_names == (
+        engine.command_buffer.control_joint_names + ["waist_yaw_joint"]
+    )
+    assert len(scene.robot_config.joint_min) == len(scene.robot_config.joint_max) == 39
 
 
 def test_fake_joint_commands_strip_only_configured_base_channels(simulator):
@@ -211,7 +235,7 @@ def test_fake_joint_commands_strip_only_configured_base_channels(simulator):
 
 @pytest.mark.parametrize("invalid_frame", [
     "length", "duplicate_base", "duplicate_control", "nonfinite_base", "nonfinite_control",
-    "unknown", "missing", "jump", "unnamed",
+    "unknown", "feedback_only", "jump", "unnamed",
 ])
 def test_invalid_fake_joint_frames_do_not_replace_hold(simulator, invalid_frame):
     engine, bridge = simulator
@@ -234,9 +258,8 @@ def test_invalid_fake_joint_frames_do_not_replace_hold(simulator, invalid_frame)
         positions[0] = float("inf")
     elif invalid_frame == "unknown":
         names[-1] = "unknown_joint"
-    elif invalid_frame == "missing":
-        names.pop(0)
-        positions.pop(0)
+    elif invalid_frame == "feedback_only":
+        names[0] = "waist_yaw_joint"
     elif invalid_frame == "jump":
         positions[0] += 1.0
     elif invalid_frame == "unnamed":
@@ -245,6 +268,71 @@ def test_invalid_fake_joint_frames_do_not_replace_hold(simulator, invalid_frame)
     result = engine.command_buffer.snapshot()
     assert result.target_positions == snapshot.target_positions
     assert result.last_received_monotonic is None
+
+
+def test_c02_partial_commands_preserve_omitted_targets(simulator, joint_command_handler):
+    engine, bridge = simulator
+    asyncio.run(engine.load_task("CASBOT_02_7DA", "empty"))
+    assert _switch(bridge, True).success
+    control_names = engine.command_buffer.control_joint_names
+    targets = list(engine.command_buffer.snapshot().target_positions)
+    # Establish nonzero head/hand targets before sending arm-only commands.
+    targets[14] += 0.05
+    targets[16] += 0.1
+    joint_command_handler(bridge, SimpleNamespace(name=control_names, position=targets))
+    assert engine.command_buffer.snapshot().last_reject_reason == ""
+
+    targets[0] += 0.1
+    targets[7] -= 0.1
+    joint_command_handler(bridge, SimpleNamespace(
+        name=control_names[:14][::-1], position=targets[:14][::-1],
+    ))
+    assert engine.command_buffer.snapshot().last_reject_reason == ""
+    assert engine.command_buffer.snapshot().target_positions == targets
+
+    # A subsequent head-only stop frame must retain the latest arm and hand targets.
+    targets[15] += 0.05
+    joint_command_handler(bridge, SimpleNamespace(
+        name=control_names[14:16], position=targets[14:16],
+    ))
+    snapshot = engine.command_buffer.snapshot()
+    assert snapshot.last_reject_reason == ""
+    assert snapshot.target_positions == targets
+    assert len(snapshot.target_positions) == 38
+    action = engine.action_from_latest_command_sync()
+    physics = engine.runtime.physics
+    for name, target in zip(control_names, targets, strict=True):
+        actuator_id = physics.model.name2id(f"{name}_position", "actuator")
+        assert action[actuator_id] == pytest.approx(target)
+
+    assert _switch(bridge, False).success
+    joint_command_handler(bridge, SimpleNamespace(name=[control_names[0]], position=[0.0]))
+    assert engine.command_buffer.snapshot().target_positions == targets
+    assert engine.command_buffer.snapshot().last_received_monotonic == snapshot.last_received_monotonic
+
+
+def test_invalid_c02_partial_commands_do_not_replace_hold(simulator, joint_command_handler):
+    engine, bridge = simulator
+    asyncio.run(engine.load_task("CASBOT_02_7DA", "empty"))
+    assert _switch(bridge, True).success
+    snapshot = engine.command_buffer.snapshot()
+    joint_name = engine.command_buffer.control_joint_names[0]
+    held_position = snapshot.target_positions[0]
+    for names, positions in [
+        ([], []),
+        ([joint_name], []),
+        ([joint_name, joint_name], [held_position, held_position]),
+        ([joint_name, "unknown"], [held_position + 0.1, 0.0]),
+        ([joint_name, "waist_yaw_joint"], [held_position + 0.1, 0.0]),
+        ([joint_name], [float("nan")]),
+        ([joint_name], [float("inf")]),
+        ([joint_name], [held_position + 1.0]),
+        (["linear", "angular"], [0.0, 0.0]),
+    ]:
+        joint_command_handler(bridge, SimpleNamespace(name=names, position=positions))
+        result = engine.command_buffer.snapshot()
+        assert result.target_positions == snapshot.target_positions
+        assert result.last_received_monotonic is None
 
 
 def test_base_pseudo_joint_names_cannot_hide_control_joints(simulator):
@@ -311,6 +399,9 @@ def test_ros_entities_expose_both_transports_with_shared_lifecycle(simulator, mo
             upper_joint_type, bridge._handle_joint_data
         )
         assert publishers["/joint_states"] is joint_state_type
+        assert publishers["/joint_state"] is joint_state_type
+        assert publishers["/robot/left/joint_states"] is joint_state_type
+        assert publishers["/robot/right/joint_states"] is joint_state_type
         assert services["/switch_teleoperation"][0] is switch_type
         assert services["/switch_teleoperation"][1] == services["/motion/upper_body_debug"][1]
         switch = services["/switch_teleoperation"][1]

@@ -4,6 +4,8 @@
 robot_type: CASBOT_02_7DA
 end_effector_type: brainco_hand
 control_scope: arms
+# RL acquisition/reset/stop can send named subsets; omitted joints keep their target.
+allow_partial_commands: true
 # Appended to ROS and gRPC joint feedback; these are not command targets.
 additional_feedback_joint_names:
 - waist_yaw_joint
@@ -46,3 +48,17 @@ control_joint_names:
 - right_ring_distal_joint
 - right_pinky_proximal_joint
 - right_pinky_distal_joint
+
+# Asset source resolves from the simulator repository root.
+asset:
+  source: assets/robots/CASBOT02_7dof_with_Brainco/CASBOT02_ENCOS_7dof_shell_20251015.xml
+  # Upstream asset: xr_teleop_server_lite/assets/mujoco/CASBOT02_7dof_with_Brainco/CASBOT02_ENCOS_7dof_shell_20251015.xml
+  actuator_mode: position
+  base_offset:
+  - 0.0
+  - 0.0
+  - 0.88
+
+# Both Teleop Lite feedback configurations receive the same measured state.
+joint_state_topics:
+  /joint_state: all

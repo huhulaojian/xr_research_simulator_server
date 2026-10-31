@@ -142,6 +142,12 @@ The `/control_mux/input/teleop/joint_cmd` topic is published by TeleopServer as 
 
 `/control_mux/input/teleop/joint_cmd` messages must include `name`. SimulatorServer indexes command positions by joint name and validates them against the simulator's exported `control_joint_names`. Missing names, unknown joints, duplicate names, or mismatched position length should cause the command frame to be rejected.
 
+C02 and W1 enable `allow_partial_commands` on both ROS command interfaces.
+Nonempty named subsets update only the specified joints; omitted joints retain
+their last accepted target, initially seeded from measured positions. Without
+an existing hold target or explicit partial-command enablement, complete frames
+are required. C02's additional waist feedback is not a valid command target.
+
 When `/motion/upper_body_debug` receives `{data: false}`, the simulator keeps the last target pose and continues physical simulation without accepting new `/control_mux/input/teleop/joint_cmd` commands.
 
 The initial controller mode is position control. `/control_mux/input/teleop/joint_cmd.position` becomes the target joint vector. The controller writes MuJoCo actuator controls and requires robot MJCF actuators. Direct qpos overwrites are not part of the normal control path.
@@ -183,11 +189,11 @@ The default simulator robot asset is committed into this repository:
 
 The upstream reference is:
 
-- TeleopServer root: `/home/robbie/projects/xr_teleop_server_lite`
+- Upstream repository: `xr_teleop_server_lite` (asset provenance only; no runtime checkout dependency)
 - Simulator-owned joint snapshot: `configs/robot_c02_brainco_arms.yaml` (C02 + BrainCo + arms, exported from the teleop runtime)
 - MuJoCo model: `assets/mujoco/CASBOT02_7dof_with_Brainco/CASBOT02_ENCOS_7dof_shell_20251015.xml`
 
-SimulatorServer uses the exported `control_joint_names` ordering for `/control_mux/input/teleop/joint_cmd` and `SceneConfig.robot_config.joint_names`. Joint feedback preserves that prefix and appends `additional_feedback_joint_names`. A mismatch between simulator control joints, simulator actuators, and TeleopServer config is a startup/configuration error.
+SimulatorServer uses the local `control_joint_names` ordering for `/control_mux/input/teleop/joint_cmd`. `SceneConfig.robot_config.joint_names` and joint feedback both preserve that prefix and append `additional_feedback_joint_names`; scene joint limits cover the same list. C02 therefore exposes 39 scene/feedback joints while keeping 38 command targets. Startup validates control joints and actuators against the local snapshot; matching that snapshot to the selected TeleopServer assembly is an integration requirement.
 
 The simulator-owned copy uses a fixed base for the first implementation. The original TeleopServer asset has a free base, but the `empty` task and first object tasks should not depend on humanoid balance. Non-control movable joints should get weak hold behavior so uncontrolled joints do not drift while the controlled joints follow `/control_mux/input/teleop/joint_cmd`.
 

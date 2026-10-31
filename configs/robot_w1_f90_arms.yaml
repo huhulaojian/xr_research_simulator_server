@@ -1,0 +1,88 @@
+# Exported from Teleop Lite ArgusRobotRegistry: W1 + F90 + arms.
+# Named subsets support arm-only reset/stop and headless selections; other joints hold.
+# Passive linkage initial positions belong to the simulator model.
+robot_type: CASBOT_W1
+end_effector_type: f90_gripper
+control_scope: arms
+allow_partial_commands: true
+control_joint_names:
+- left_joint1
+- left_joint2
+- left_joint3
+- left_joint4
+- left_joint5
+- left_joint6
+- left_joint7
+- right_joint1
+- right_joint2
+- right_joint3
+- right_joint4
+- right_joint5
+- right_joint6
+- right_joint7
+- head_yaw_joint
+- head_pitch_joint
+- waist_pitch_joint
+- waist_updown_joint
+- left_gripper
+- right_gripper
+initial_joint_positions:
+  left_joint1: 0.0
+  left_joint2: -1.57
+  left_joint3: 1.57
+  left_joint4: 1.57
+  left_joint5: 0.0
+  left_joint6: 0.0
+  left_joint7: 0.0
+  right_joint1: 0.0
+  right_joint2: 1.57
+  right_joint3: -1.57
+  right_joint4: -1.57
+  right_joint5: 0.0
+  right_joint6: 0.0
+  right_joint7: 0.0
+  waist_updown_joint: 0.21
+  waist_updown_joint2: 0.21
+  waist_pitch_joint: 0.1
+  left_gripper: 1.0
+  left_Driver_2_joint: 1.0
+  left_Support_1_Joint: 0.9825503668105
+  left_Support_2_Joint: 0.9825503668105
+  left_Follower_1_Joint: -0.9991122917952
+  left_Follower_2_Joint: 0.9991122917952
+  right_gripper: 1.0
+  right_Driver_2_joint: 1.0
+  right_Support_1_Joint: 0.9825503668105
+  right_Support_2_Joint: 0.9825503668105
+  right_Follower_1_Joint: -0.9991122917952
+  right_Follower_2_Joint: 0.9991122917952
+
+# Asset source resolves from the simulator repository root.
+asset:
+  source: assets/robots/W1_Integer/W1_integer.xml
+  # Upstream asset: xr_teleop_server_lite/assets/mujoco/W1_Integer/W1_integer.xml
+  actuator_mode: position
+  base_offset:
+  - 0.0
+  - 0.0
+  - 0.0
+
+# Aggregated feedback includes all joints; split topics contain only the seven arm joints.
+joint_state_topics:
+  /joint_state: all
+  /robot/left/joint_states:
+  - left_joint1
+  - left_joint2
+  - left_joint3
+  - left_joint4
+  - left_joint5
+  - left_joint6
+  - left_joint7
+  /robot/right/joint_states:
+  - right_joint1
+  - right_joint2
+  - right_joint3
+  - right_joint4
+  - right_joint5
+  - right_joint6
+  - right_joint7

@@ -70,9 +70,9 @@ These topics are optional and best treated as fire-and-forget data taps. The sim
 
 ## Current TeleopServer Integration
 
-The supported initial assembly is `CASBOT_02_7DA + brainco_hand + arms`, with
-38 controlled joints and a fixed base. The bridge exposes both ROS interfaces
-at startup, matching `xr_teleop_server_lite` branch `RL`:
+Supported fixed-base assemblies are `CASBOT_02_7DA + brainco_hand + arms`
+(38 control joints plus waist feedback) and `CASBOT_W1 + f90_gripper + arms`
+(20 control joints). The bridge exposes the ROS command interfaces at startup:
 
 | Teleop transport / profile | Command topic and type | SetBool service |
 | --- | --- | --- |
@@ -81,8 +81,9 @@ at startup, matching `xr_teleop_server_lite` branch `RL`:
 
 Both services update the same teleoperation state; both command topics use the
 same command buffer, measured-position hold, jump limit, and timeout policy.
-Use one teleop transport at a time. Both receive measured `/joint_states`
-feedback, including the configured additional waist feedback.
+Use one teleop transport at a time. `/joint_states` always carries measured
+feedback; the robot configuration also publishes `/joint_state` for fake-joints
+profiles, including the configured additional waist feedback on C02.
 
 Set `teleop.is_debug: false` in TeleopServer to enable ROS output, then select
 this exact assembly/scope from `ListRobots`; remembered selections can otherwise
@@ -93,7 +94,12 @@ The fake-joints message can contain only control joints or append base
 pseudo-joints. `ros.fake_base_joint_names` lists the channels validated and
 ignored for the fixed base (defaults: `linear`, `linear_y`, `angular`,
 `linear_scale`, `angular_scale`). Unknown names, duplicate names, non-finite
-values, missing control joints, and mismatched lengths remain invalid.
+values and mismatched lengths remain invalid. C02 and W1 enable
+`allow_partial_commands` and accept named subsets for acquisition, reset/stop,
+and headless control through both ROS command interfaces;
+omitted joints keep their last target, initially seeded from measured positions.
+Empty frames and frames containing only ignored base channels remain invalid.
+C02 waist yaw remains feedback-only and is rejected as a command target.
 `ros.fake_joint_data_topic` and `ros.fake_teleoperation_switch_service` configure
 the additional endpoints. TeleopServer's relative `joint_data` resolves to
 `/joint_data` in its default root namespace; adjust the simulator topic when
@@ -104,7 +110,7 @@ actuators. `UpperJointData.time_ref` and `vel_scale` do not implement a motion
 trajectory controller in this simulator. The fixed-base implementation does
 not consume the base Twist command or move the base from pseudo-joints.
 
-The arm position actuators use `kp=300` and per-joint `damping=30` to
+The C02 arm position actuators use `kp=300` and per-joint `damping=30` to
 reduce following lag; other joints retain their existing settings. Restart or
 reload the robot scene after changing the MJCF. Viewer mode uses dm_control's
 own physics clock (default speed 1x), not the headless physics-rate sleep loop.
@@ -133,8 +139,8 @@ teleop session ID are separate client-side identifiers.
 
 Source a native ROS workspace providing compiled `crb_ros_msg` type support,
 not just its Python message definitions. The commands below use the local
-`casbot_ws` workspace. Relative `teleop_server.robot_config` paths resolve to
-this repository first when present, then fall back to `teleop_server.root`.
+`casbot_ws` workspace. Simulation loads its models and joint configurations
+from this repository and does not require a TeleopServer checkout.
 The joint snapshot is exported from TeleopServer `RobotRuntimeSpec.final_joint_names`;
 compare it with `StartTeleopResponse.robot_config.joint_name` before control.
 
@@ -148,25 +154,30 @@ Simulator-owned default robot asset:
 assets/robots/CASBOT02_7dof_with_Brainco/CASBOT02_ENCOS_7dof_shell_20251015.xml
 ```
 
-Upstream TeleopServer reference:
+Local robot configurations and upstream asset provenance:
 
 ```text
-TeleopServer root:
-  /home/robbie/projects/xr_teleop_server_lite
-
-Simulator-owned joint config (relative to this repository):
+Simulator-owned robot configs (relative to this repository):
   configs/robot_c02_brainco_arms.yaml
+  configs/robot_w1_f90_arms.yaml
 
-Default MuJoCo model:
-  assets/mujoco/CASBOT02_7dof_with_Brainco/CASBOT02_ENCOS_7dof_shell_20251015.xml
+Upstream repository (provenance only):
+  xr_teleop_server_lite/assets/mujoco/
 ```
 
-SimulatorServer uses the exported `control_joint_names` ordering for `/control_mux/input/teleop/joint_cmd` and `SceneConfig.robot_config.joint_names`. ROS `/joint_states` and gRPC robot state append `additional_feedback_joint_names` from the same robot config, currently `waist_yaw_joint`, after the control joints. These additional joints report measured position and velocity without becoming command targets. A control joint mismatch is a configuration error.
+SimulatorServer uses the exported `control_joint_names` ordering for `/control_mux/input/teleop/joint_cmd`. `SceneConfig.robot_config.joint_names`, ROS `/joint_states`, and gRPC robot state share the same ordering: control joints followed by `additional_feedback_joint_names` from the same robot config. C02 exposes 39 feedback joints, including `waist_yaw_joint`, with matching scene joint limits; its command targets remain the 38 control joints. Additional feedback joints report measured position and velocity without becoming command targets. A control joint mismatch is a configuration error.
 
-`LoadTask(robot_type, task_type)` selects the robot MJCF from
-`robot_assets[robot_type]` in `configs/simulator_server.yaml`. The legacy
-`robot_asset` block is retained as the default robot asset and is also
-registered under its configured `robot_type`.
+`configs/simulator_server.yaml` only lists `robots.default` and `robots.configs`.
+Each referenced robot file owns its `asset` paths, actuator mode, base offset,
+control/feedback joint lists, optional `initial_joint_positions`, and
+`joint_state_topics`. Asset source paths and robot config paths resolve from
+the simulator repository root (the parent of the server config's directory).
+The joint field is always `control_joint_names`; startup validates it against
+the local model and position actuators. Upstream source locations are comments
+for provenance and are never opened at runtime. Configuration uses the
+`robots` catalog; the former `teleop_server` and inline asset blocks have been
+removed. `LoadTask(robot_type, task_type)` selects both the model and
+its joint contract, clears old commands, and retains the shared ROS bridge.
 
 The simulator-owned robot copy uses a fixed base for the first implementation. Position actuators should be added for `control_joint_names`; other movable joints should use weak hold behavior.
 
@@ -174,6 +185,45 @@ The `empty` task loads the robot asset selected by `robot_type` directly. Object
 tasks compose their task bodies into the selected robot MJCF before loading.
 Use `empty` first to validate ROS2 `/control_mux/input/teleop/joint_cmd` to MuJoCo actuator control
 before adding object tasks such as `pick_place`.
+
+### CASBOT W1 with F90
+
+Load `CASBOT_W1` with `empty`, `pick_place`, `push_t`, or `insert_block`.
+`configs/robot_w1_f90_arms.yaml` follows Teleop Lite's registry order: seven
+left-arm joints, seven right-arm joints, head yaw/pitch, waist pitch, lift,
+and left/right grippers. The snapshot includes the teleop initial arm pose,
+lift/waist pose, and an open gripper pose satisfying the linkage constraints.
+
+Both W1 feedback configurations from Teleop Lite's
+`configs/robots/casbot_w1/ros.yaml` work without simulator changes:
+
+| Teleop profile | Transport | Feedback topics |
+| --- | --- | --- |
+| `articulated_fake_joints` | `fake_joints` | `/joint_state` (all 20 joints) |
+| `articulated_w1_joint_states` | `w1_joint_states` | `/robot/left/joint_states`, `/robot/right/joint_states` |
+
+All three topics publish concurrently at `ros.joint_state_rate_hz` while W1
+is loaded, using the same measured position, velocity, and timestamp. Each split
+packet contains exactly its seven arm joints. Head, waist, lift, and gripper
+feedback is available only on the aggregated topics. Split feedback uses canonical
+`left_joint1`/`right_joint1` names, which the W1 transport accepts directly.
+The `joint_state_topics` mapping in each robot file selects the topics and
+their joint order (`all` means the complete feedback list).
+
+Both profiles send JointState commands on `/joint_data` and use the SetBool
+service `/switch_teleoperation`. In Teleop Lite, select either profile for its
+`pipeline_profiles.cartesian` entry; the simulator supports both. Set
+`teleop.is_debug: false`, select the W1/F90 assembly, and load the W1 scene
+before starting teleoperation.
+
+The simulator owns `assets/robots/W1_Integer/`, copied from Teleop Lite's
+`assets/mujoco/W1_Integer/`. Its primary lift and gripper driver joints use
+the teleop wire names and position actuator naming convention. The second
+lift stage and gripper linkages retain their source equality constraints.
+The chassis stays fixed; base pseudo-joints are validated and ignored.
+Source model limits are preserved, including lift `[0, 0.48]` and waist pitch
+`[0, 0.34]`; the actuator control ranges enforce these even though the teleop
+mobile mapper permits larger ranges. Grippers use `0` closed / `1` open.
 
 ## Internal Architecture
 
@@ -312,6 +362,9 @@ PYTHONPATH=src:$PYTHONPATH python -m simulator_server.main \
 drives the same dm_control `Environment` owned by `SimulationEngine`; the
 headless fixed-rate driver is disabled in this mode so there is still only one
 physics loop owner.
+
+For W1, add `--viewer-robot-type CASBOT_W1`. Without this option, the viewer
+uses `robots.default` from the server configuration.
 
 To inspect a specific task scene in the viewer, load it at viewer startup:
 

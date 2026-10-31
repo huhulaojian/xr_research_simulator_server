@@ -11,7 +11,6 @@ from simulator_server.config import (
     ServerConfig,
     SimulationConfig,
     TelemetryConfig,
-    TeleopServerConfig,
 )
 from simulator_server.control.command import CommandBufferSnapshot
 from simulator_server.runtime.base import (
@@ -163,18 +162,7 @@ def _app_config(tmp_path: Path, robot_config: Path) -> AppConfig:
             accept_joint_data_only_when_teleoperation_enabled=True,
             on_disable="hold_last_target",
         ),
-        teleop_server=TeleopServerConfig(
-            root=tmp_path,
-            robot_config=robot_config,
-            joint_names_source="control_joint_names",
-            require_joint_name_alignment=True,
-        ),
-        robot_asset=RobotAssetConfig(
-            source=tmp_path / "robot.xml",
-            upstream_reference=tmp_path / "upstream.xml",
-            actuator_mode="position",
-            base_offset=(0.0, 0.0, 0.0),
-        ),
+        default_robot_type="test_robot",
         control=ControlConfig(
             mode="position",
             max_target_jump=0.25,
@@ -192,10 +180,10 @@ def _app_config(tmp_path: Path, robot_config: Path) -> AppConfig:
         robot_assets={
             "test_robot": RobotAssetConfig(
                 source=tmp_path / "robot.xml",
-                upstream_reference=tmp_path / "upstream.xml",
                 actuator_mode="position",
                 base_offset=(0.0, 0.0, 0.0),
                 robot_type="test_robot",
+                robot_config=robot_config,
             )
         },
     )

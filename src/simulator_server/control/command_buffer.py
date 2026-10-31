@@ -27,6 +27,7 @@ class CommandBuffer:
         self._last_received_monotonic: float | None = None
         self._teleoperation_enabled = False
         self._last_reject_reason = ""
+        self._allow_partial_commands = False
         self._lock = threading.Lock()
 
     def set_teleoperation_enabled(self, enabled: bool) -> None:
@@ -38,9 +39,20 @@ class CommandBuffer:
         hold_positions: list[float] | None = None,
         *,
         teleoperation_enabled: bool = False,
+        control_joint_names: list[str] | None = None,
+        allow_partial_commands: bool = False,
     ) -> None:
         """Discard previous commands and optionally seed a measured-position hold."""
         with self._lock:
+            if control_joint_names is not None:
+                if not control_joint_names:
+                    raise ValueError("control_joint_names must not be empty")
+                self.control_joint_names = list(control_joint_names)
+                self._joint_index = {
+                    name: index for index, name in enumerate(self.control_joint_names)
+                }
+            self._allow_partial_commands = allow_partial_commands
+            self._target_positions = None
             if hold_positions is not None:
                 command = self._validate_and_order(
                     self.control_joint_names, hold_positions, time.monotonic()
@@ -118,7 +130,11 @@ class CommandBuffer:
         if len(joint_names) != len(set(joint_names)):
             raise ValueError("joint command contains duplicate names")
 
-        ordered = [0.0] * len(self.control_joint_names)
+        can_hold_missing = self._allow_partial_commands and self._target_positions is not None
+        ordered = (
+            list(self._target_positions) if can_hold_missing
+            else [0.0] * len(self.control_joint_names)
+        )
         provided = set()
         for name, position in zip(joint_names, positions, strict=True):
             if name not in self._joint_index:
@@ -129,7 +145,7 @@ class CommandBuffer:
             provided.add(name)
 
         missing = [name for name in self.control_joint_names if name not in provided]
-        if missing:
+        if missing and not can_hold_missing:
             raise ValueError(f"joint command missing control joints: {missing}")
 
         return JointPositionCommand(

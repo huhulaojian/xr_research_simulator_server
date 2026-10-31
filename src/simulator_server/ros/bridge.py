@@ -9,6 +9,7 @@ from loguru import logger
 from simulator_server.config import RosConfig
 from simulator_server.control.command_buffer import CommandBuffer
 from simulator_server.core.engine import SimulationEngine
+from simulator_server.robots.robot_config import load_robot_config
 
 
 class RosBridge:
@@ -32,6 +33,7 @@ class RosBridge:
         self._executor: Any | None = None
         self._thread: threading.Thread | None = None
         self._joint_state_publisher: Any | None = None
+        self._robot_feedback_publishers: dict[str, list[tuple[Any, list[str] | None]]] = {}
         self._motion_status_publisher: Any | None = None
 
     def start(self) -> None:
@@ -57,6 +59,19 @@ class RosBridge:
             self.config.joint_states_topic,
             10,
         )
+        publishers_by_topic = {self.config.joint_states_topic: self._joint_state_publisher}
+        for robot_type in self.engine.config.robot_assets:
+            robot_config = load_robot_config(self.engine.config, robot_type)
+            feedback_publishers = []
+            for topic, joint_names in robot_config.joint_state_topics.items():
+                if topic == self.config.joint_states_topic:
+                    if joint_names is not None:
+                        raise ValueError("The primary joint_states_topic must publish all joints")
+                    continue
+                if topic not in publishers_by_topic:
+                    publishers_by_topic[topic] = self._node.create_publisher(JointState, topic, 10)
+                feedback_publishers.append((publishers_by_topic[topic], joint_names))
+            self._robot_feedback_publishers[robot_type] = feedback_publishers
         self._node.create_subscription(
             UpperJointData,
             self.config.joint_data_topic,
@@ -161,15 +176,28 @@ class RosBridge:
     def _publish_joint_states(self) -> None:
         if self._joint_state_publisher is None or self._node is None:
             return
-        frame = self.engine.get_latest_frame_sync()
-        if frame is None or frame.robot is None:
+        feedback = self.engine.get_joint_feedback_sync()
+        if feedback is None:
             return
+        robot_type, robot_state = feedback
 
         from sensor_msgs.msg import JointState
 
         message = JointState()
         message.header.stamp = self._node.get_clock().now().to_msg()
-        message.name = list(frame.robot.joint_names)
-        message.position = [float(value) for value in frame.robot.qpos]
-        message.velocity = [float(value) for value in frame.robot.qvel]
+        message.name = list(robot_state.joint_names)
+        message.position = [float(value) for value in robot_state.qpos]
+        message.velocity = [float(value) for value in robot_state.qvel]
         self._joint_state_publisher.publish(message)
+        indices_by_name = {name: index for index, name in enumerate(message.name)}
+        for publisher, joint_names in self._robot_feedback_publishers.get(robot_type, []):
+            if joint_names is None:
+                publisher.publish(message)
+                continue
+            indices = [indices_by_name[name] for name in joint_names]
+            split_message = JointState()
+            split_message.header.stamp = message.header.stamp
+            split_message.name = list(joint_names)
+            split_message.position = [message.position[index] for index in indices]
+            split_message.velocity = [message.velocity[index] for index in indices]
+            publisher.publish(split_message)

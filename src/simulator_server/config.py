@@ -88,20 +88,12 @@ class RosConfig:
 
 
 @dataclass(frozen=True)
-class TeleopServerConfig:
-    root: Path
-    robot_config: Path
-    joint_names_source: str
-    require_joint_name_alignment: bool
-
-
-@dataclass(frozen=True)
 class RobotAssetConfig:
     source: Path
-    upstream_reference: Path
     actuator_mode: str
     base_offset: tuple[float, float, float]
-    robot_type: str = ""
+    robot_type: str
+    robot_config: Path
 
 
 @dataclass(frozen=True)
@@ -125,8 +117,7 @@ class AppConfig:
     server: ServerConfig
     simulation: SimulationConfig
     ros: RosConfig
-    teleop_server: TeleopServerConfig
-    robot_asset: RobotAssetConfig
+    default_robot_type: str
     control: ControlConfig
     scene_composition: SceneCompositionConfig
     telemetry: TelemetryConfig
@@ -144,9 +135,6 @@ def load_config(path: str | Path) -> AppConfig:
     ros = data.get("ros", {}) or {}
     control = data.get("control", {}) or {}
     scene_composition = data.get("scene_composition", {}) or {}
-    teleop_server = data.get("teleop_server", {}) or {}
-    robot_asset = data.get("robot_asset", {}) or {}
-    robot_assets_data = data.get("robot_assets", {}) or {}
     telemetry = data.get("telemetry", {}) or {}
     tasks = data.get("tasks", {}) or {}
 
@@ -154,37 +142,9 @@ def load_config(path: str | Path) -> AppConfig:
     if not asset_root.is_absolute():
         asset_root = (config_path.parent.parent / asset_root).resolve()
 
-    teleop_root = Path(teleop_server.get("root", "../xr_teleop_server_lite"))
-    if not teleop_root.is_absolute():
-        teleop_root = (config_path.parent.parent / teleop_root).resolve()
-
-    teleop_robot_config = Path(teleop_server.get("robot_config", ""))
-    if not teleop_robot_config.is_absolute():
-        local_robot_config = (config_path.parent.parent / teleop_robot_config).resolve()
-        teleop_robot_config = (
-            local_robot_config
-            if local_robot_config.is_file()
-            else (teleop_root / teleop_robot_config).resolve()
-        )
-
-    default_robot_asset = _robot_asset_config(
-        robot_asset,
-        config_path=config_path,
-        teleop_root=teleop_root,
-        default_robot_type=robot_asset.get("robot_type", "CASBOT_02_7DA"),
+    robot_assets, default_robot_type = _load_robot_catalog(
+        data.get("robots"), config_path=config_path
     )
-    robot_assets = {
-        default_robot_asset.robot_type: default_robot_asset,
-    }
-    for robot_type, value in robot_assets_data.items():
-        if not isinstance(value, dict):
-            raise ValueError(f"robot_assets.{robot_type} must be a mapping")
-        robot_assets[robot_type] = _robot_asset_config(
-            value,
-            config_path=config_path,
-            teleop_root=teleop_root,
-            default_robot_type=robot_type,
-        )
 
     return AppConfig(
         server=ServerConfig(
@@ -229,21 +189,7 @@ def load_config(path: str | Path) -> AppConfig:
             ),
             fake_base_joint_names=_fake_base_joint_names(ros),
         ),
-        teleop_server=TeleopServerConfig(
-            root=teleop_root,
-            robot_config=teleop_robot_config,
-            joint_names_source=teleop_server.get("joint_names_source", "control_joint_names"),
-            require_joint_name_alignment=bool(
-                teleop_server.get("require_joint_name_alignment", True)
-            ),
-        ),
-        robot_asset=RobotAssetConfig(
-            source=default_robot_asset.source,
-            upstream_reference=default_robot_asset.upstream_reference,
-            actuator_mode=default_robot_asset.actuator_mode,
-            base_offset=default_robot_asset.base_offset,
-            robot_type=default_robot_asset.robot_type,
-        ),
+        default_robot_type=default_robot_type,
         control=ControlConfig(
             mode=control.get("mode", "position"),
             max_target_jump=float(control.get("max_target_jump", 0.25)),
@@ -272,28 +218,40 @@ def _fake_base_joint_names(ros: dict[str, Any]) -> tuple[str, ...]:
     return tuple(names)
 
 
-def _robot_asset_config(
-    data: dict[str, Any],
-    *,
-    config_path: Path,
-    teleop_root: Path,
-    default_robot_type: str,
-) -> RobotAssetConfig:
-    source = Path(data.get("source", "assets/robots/robot.xml"))
-    if not source.is_absolute():
-        source = (config_path.parent.parent / source).resolve()
-
-    upstream_reference = Path(data.get("upstream_reference", ""))
-    if upstream_reference and not upstream_reference.is_absolute():
-        upstream_reference = (teleop_root / upstream_reference).resolve()
-
-    return RobotAssetConfig(
-        source=source,
-        upstream_reference=upstream_reference,
-        actuator_mode=data.get("actuator_mode", "position"),
-        base_offset=_vector3(data.get("base_offset", [0.0, 0.0, 0.0])),
-        robot_type=data.get("robot_type", default_robot_type),
-    )
+def _load_robot_catalog(
+    robots: dict[str, Any] | None, *, config_path: Path,
+) -> tuple[dict[str, RobotAssetConfig], str]:
+    if not isinstance(robots, dict) or not isinstance(robots.get("configs"), list):
+        raise ValueError("robots.configs must be a list of robot configuration paths")
+    assets = {}
+    for filename in robots["configs"]:
+        if not isinstance(filename, str) or not filename:
+            raise ValueError("robots.configs must contain non-empty configuration paths")
+        robot_config_path = (config_path.parent.parent / filename).resolve()
+        with robot_config_path.open(encoding="utf-8") as stream:
+            robot = yaml.safe_load(stream)
+        if not isinstance(robot, dict) or not isinstance(robot.get("asset"), dict):
+            raise ValueError(f"Robot config must contain an asset mapping: {robot_config_path}")
+        robot_type = robot.get("robot_type")
+        if not isinstance(robot_type, str) or not robot_type:
+            raise ValueError(f"Robot config must declare robot_type: {robot_config_path}")
+        if robot_type in assets:
+            raise ValueError(f"Duplicate robot_type in robots.configs: {robot_type}")
+        asset = robot["asset"]
+        source = asset.get("source")
+        if not isinstance(source, str) or not source:
+            raise ValueError(f"Robot config must declare asset.source: {robot_config_path}")
+        assets[robot_type] = RobotAssetConfig(
+            source=(config_path.parent.parent / source).resolve(),
+            actuator_mode=asset.get("actuator_mode", "position"),
+            base_offset=_vector3(asset.get("base_offset", [0.0, 0.0, 0.0])),
+            robot_type=robot_type,
+            robot_config=robot_config_path,
+        )
+    default_robot_type = robots.get("default")
+    if not isinstance(default_robot_type, str) or default_robot_type not in assets:
+        raise ValueError(f"robots.default is not configured: {default_robot_type}")
+    return assets, default_robot_type
 
 
 def _vector3(value: Any) -> tuple[float, float, float]:
@@ -326,7 +284,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--viewer-robot-type",
-        default="CASBOT_02_7DA",
-        help="Robot type label to use when --viewer or --viewer-only is set.",
+        default=None,
+        help="Robot type for the viewer (defaults to robots.default).",
     )
     return parser.parse_args()

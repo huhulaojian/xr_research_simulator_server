@@ -11,7 +11,10 @@ from loguru import logger
 from simulator_server.config import AppConfig
 from simulator_server.control.command_buffer import CommandBuffer
 from simulator_server.core.events import SimulationEvent, utc_now_ms
-from simulator_server.runtime.base import SceneConfigState, SimulationFrame, SimulationRuntime
+from simulator_server.robots.robot_config import load_robot_config
+from simulator_server.runtime.base import (
+    RobotJointState, SceneConfigState, SimulationFrame, SimulationRuntime,
+)
 from simulator_server.tasks.base import TaskAdapter
 from simulator_server.tasks.config import load_task_config
 from simulator_server.tasks.registry import create_task_adapter
@@ -100,14 +103,20 @@ class SimulationEngine:
             raise RuntimeError("Stop teleoperation before loading or resetting a scene")
 
     def _reset_command_buffer_locked(self, *, teleoperation_enabled: bool = False) -> None:
+        robot_config = load_robot_config(self.config, self.current_scene.robot_type)
         state = self.runtime.hold_current_position()
         if teleoperation_enabled and state is None:
             raise RuntimeError("Robot physics is unavailable; cannot enable teleoperation")
         positions = None
         if state is not None:
             measured = dict(zip(state.joint_names, state.qpos, strict=True))
-            positions = [measured[name] for name in self.command_buffer.control_joint_names]
-        self.command_buffer.reset(positions, teleoperation_enabled=teleoperation_enabled)
+            positions = [measured[name] for name in robot_config.control_joint_names]
+        self.command_buffer.reset(
+            positions,
+            teleoperation_enabled=teleoperation_enabled,
+            control_joint_names=robot_config.control_joint_names,
+            allow_partial_commands=robot_config.allow_partial_commands,
+        )
 
     async def start_trial(self, trial_id: str) -> float:
         with self._lock:
@@ -132,6 +141,15 @@ class SimulationEngine:
     def get_latest_frame_sync(self) -> SimulationFrame | None:
         with self._lock:
             return self.latest_frame
+
+    def get_joint_feedback_sync(self) -> tuple[str, RobotJointState] | None:
+        with self._lock:
+            if (
+                self.current_scene is None or self.latest_frame is None
+                or self.latest_frame.robot is None
+            ):
+                return None
+            return self.current_scene.robot_type, self.latest_frame.robot
 
     def action_from_latest_command_sync(self):
         with self._lock:

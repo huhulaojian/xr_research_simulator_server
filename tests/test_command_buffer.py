@@ -70,3 +70,23 @@ def test_reset_discards_previous_trial_and_checks_jumps_from_measured_hold():
     buffer.reset([0.0], teleoperation_enabled=True)
     assert not buffer.submit(["joint_a"], [1.0], now=2.1)
     assert buffer.submit(["joint_a"], [0.1], now=2.2)
+
+
+def test_partial_commands_require_existing_hold_and_explicit_enablement():
+    command_buffer = CommandBuffer(
+        ["joint_a", "joint_b"], max_target_jump=0.25, command_timeout_sec=0.25,
+    )
+    command_buffer.reset(teleoperation_enabled=True, allow_partial_commands=True)
+    assert not command_buffer.submit(["joint_a"], [0.1], now=1.0)
+    assert command_buffer.snapshot().target_positions is None
+
+    command_buffer.reset([0.0, 0.2], teleoperation_enabled=True, allow_partial_commands=True)
+    assert command_buffer.submit(["joint_a"], [0.1], now=2.0)
+    snapshot = command_buffer.snapshot(now=2.3)
+    assert snapshot.target_positions == [0.1, 0.2]
+    assert snapshot.stale
+
+    # Resetting with the default strict policy must discard the previous partial policy.
+    command_buffer.reset([0.0, 0.0], teleoperation_enabled=True)
+    assert not command_buffer.submit(["joint_a"], [0.1], now=3.0)
+    assert command_buffer.snapshot().target_positions == [0.0, 0.0]
