@@ -105,6 +105,18 @@ message StopTrialResponse {
   double sim_time = 2;
 }
 
+// Idempotently pause task evaluation/time; physics and observation continue.
+message SetTrialPausedRequest {
+  string client_id = 1;
+  string trial_id = 2;
+  bool paused = 3;
+}
+
+message SetTrialPausedResponse {
+  Ack ack = 1;
+  double sim_time = 2;
+}
+
 message StateStreamRequest {
   string client_id = 1;
   string trial_id = 2;
@@ -176,6 +188,7 @@ service ResearchSimulationService {
   rpc ResetTrial(ResetTrialRequest) returns (ResetTrialResponse) {}
   rpc StartTrial(StartTrialRequest) returns (StartTrialResponse) {}
   rpc StopTrial(StopTrialRequest) returns (StopTrialResponse) {}
+  rpc SetTrialPaused(SetTrialPausedRequest) returns (SetTrialPausedResponse) {}
   rpc StreamSimulationState(StateStreamRequest) returns (stream SimulationStateFrame) {}
   rpc StreamTaskEvents(TaskEventStreamRequest) returns (stream TaskEvent) {}
 }

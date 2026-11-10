@@ -9,8 +9,8 @@ required_overlap_ratio: 0.7
 required_stable_seconds: 0.25
 velocity_threshold: 0.02
 goal_zone:
-  center: [0.70, 0.0, 1.625]
-  size: [0.16, 0.16, 0.01]
+  center: [0.40, 0.1, 1.02]
+  size: [0.08, 0.08, 0.01]
 failure_zone:
   center: [0.0, -0.35, 1.60]
   size: [0.8, 0.25, 0.04]

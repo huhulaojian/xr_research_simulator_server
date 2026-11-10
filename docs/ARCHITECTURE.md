@@ -6,7 +6,9 @@ This document records the implementation architecture and service contracts for
 XR Research Simulator Server. `PROJECT_DESCRIPTION.md` gives the project-level
 summary, and `EXPERIMENT_FLOW.md` gives the trial orchestration sequence. This
 file focuses on code structure, module boundaries, and interfaces with Unity,
-TeleopServer, TelemetryServer, and ROS2.
+TeleopServer, TelemetryServer, and ROS2. The agreed lifecycle target and required changes are recorded separately
+in [Research Lifecycle Recommendations](RESEARCH_LIFECYCLE_RECOMMENDATIONS.md);
+HTC implements those changes; real ROS/device acceptance remains pending.
 
 ## Design Principle
 
@@ -103,9 +105,10 @@ latest engine snapshot. MuJoCo stepping is requested only by `SimulationEngine`.
 - latest simulation frame snapshot
 - task event queue
 
-`StartTrial` and `StopTrial` do not start or stop physics. They only set or clear
-active trial attribution. Physics runs after scene load and gRPC state streams
-read the latest frame.
+`StartTrial` and `StopTrial` do not start or stop physics or change ROS mode.
+They set/clear active trial attribution and invoke task start/stop; task start
+sets the running state and task clock. Physics runs after scene load and gRPC
+state streams read the latest frame.
 
 ## Physics Clock
 
@@ -317,8 +320,9 @@ Supported methods:
 Contract rules:
 
 - gRPC methods must not own ROS2 subscriptions or MuJoCo stepping.
-- `StartTrial` marks active trial attribution only.
-- `StopTrial` clears active trial attribution only.
+- `StartTrial` sets active trial attribution and starts the task lifecycle/clock.
+- `StopTrial` clears active trial attribution and stops the task lifecycle.
+- Neither RPC changes ROS mode or starts/stops physics.
 - `StreamSimulationState` reads latest engine frames.
 - `StreamTaskEvents` drains events emitted by task adapters.
 - If a task reports success/failure, Unity decides whether to stop trial,
@@ -374,7 +378,7 @@ publishes the same motion status. Both services require loaded physics to enable
 Fake-joints frames are checked for matching lengths, duplicate names, and
 finite positions before removing `ros.fake_base_joint_names` for the fixed
 base. Remaining names and positions pass through normal control-joint
-validation. The default ignored names are `linear`, `linear_y`, `angular`,
+validation. The default ignored names are `linear_x`, `linear_y`, `angular`, `linear`,
 `linear_scale`, and `angular_scale`; none may collide with a control joint.
 Additional endpoints are configured by `ros.fake_joint_data_topic` and
 `ros.fake_teleoperation_switch_service`.
@@ -412,48 +416,70 @@ preserving the source lift and four-bar equality constraints. Initial positions
 include passive linkage coordinates so load/reset starts with satisfied
 constraints. Source lift and waist limits remain in effect (0.48 m / 0.34 rad).
 
-Loading, trial reset, and viewer reset require disabled teleoperation;
+The current implementation requires disabled teleoperation for loading, trial reset, and viewer reset;
 they clear old commands and seed both actuator hold and jump checks from the
 reset measured pose. Mode re-entry also seeds from measured pose. Physics
 continues while control is stopped or a command is stale.
+
+Current Teleop ROS transports activate mode at session start and deactivate it
+at session end. `StopControl` only stops command output; it does not satisfy
+the disabled-mode reset precondition. HTC now ends each session before
+loading/resetting the next trial and reapplies client SceneConfig after binding
+without reloading the server. See [current flow](EXPERIMENT_FLOW.md) and the separate
+[lifecycle recommendations](RESEARCH_LIFECYCLE_RECOMMENDATIONS.md).
+
+## Agreed Research Reset Ownership and Remaining Work
+
+Simulator owns robot and task-object initialization before every trial, including
+velocities, task state, clock and old events. An unchanged scene may be reused,
+but both robot and objects must still be reset. Each trial gets a new Teleop session.
+HTC waits for successful StopTeleop and prior-trial finalization, requests load/reset,
+then automatically creates the next session, synchronizes scene/feedback and waits
+for A. Teleop ResetControl is not used for trial preparation.
+
+The current disabled-mode guard remains unchanged: StopTeleop success confirms mode
+shutdown, allowing existing load/reset operations before the next StartTeleop.
+No reset handshake for a live Teleop session is required. HTC must avoid server
+reload after session binding, manage per-session resources and stale callbacks,
+and gate A on fresh feedback/input readiness. Existing command buffer clearing and
+hold initialization remain in use. The required changes are in HTC Research;
+this design does not require Simulator, Telemetry, Teleop or ARGUS code changes.
+HTC implements this orchestration; real ROS/device acceptance remains pending.
 
 ## TelemetryServer Contract
 
 TelemetryServer remains passive.
 
-SimulatorServer may publish:
-
-```text
-/research/sim/state
-/research/sim/event
-```
-
-TelemetryServer may subscribe and assign samples/events to its active trial
-window. SimulatorServer does not call TelemetryServer, wait for telemetry
-acknowledgement, or require telemetry to be online.
-
-If simulator ROS2 observation messages do not carry `trial_id`, TelemetryServer
-owns attribution to the active trial window opened by Unity.
+The ROS bridge publishes `/research/sim/state` at a configurable 60 Hz using
+`std_msgs/String` with versioned `simulation_state_v1` JSON. Each unique active-trial
+frame includes trial ID, sequence, simulation time/UTC, object poses, contacts and
+task metrics. Robot joints remain on JointState. Telemetry subscribes passively,
+filters by its active trial ID and sequence, and archives the complete state payload.
+It derives task-state change records from these samples; a separate
+`/research/sim/event` publisher is not implemented. SimulatorServer never waits
+for telemetry acknowledgements or requires telemetry to be online.
 
 ## Startup Validation and Failure Policy
 
 Startup should fail for:
 
 - ROS2 unavailable when `ros.require_ros` is true
-- TeleopServer robot config path missing
+- simulator-owned robot config path missing
 - missing or invalid `control_joint_names`
 - simulator robot asset path missing
 - simulator robot XML missing control joints
 - simulator robot XML missing required actuators
 
-Task scene missing should be reported through `LoadTask` failure unless it is a
-configured default scene required at startup.
+The runtime retains a placeholder SceneConfig branch when its resolved MJCF
+path is missing. This does not provide usable physics: enabling teleoperation
+requires a loaded robot scene. Required robot assets are validated at startup;
+a successful placeholder load must not be treated as experiment readiness.
 
 ## Known Limitations
 
 - `assets/tasks/empty/scene.xml` is not the active load path yet because MuJoCo
   include/meshdir behavior needs more validation.
-- `RosBridge` currently publishes `/joint_states` but does not publish optional
-  `/research/sim/state` or `/research/sim/event`.
+- A separate `/research/sim/event` publisher is not implemented; telemetry
+  derives task-state transitions from `/research/sim/state` samples.
 - contacts are not implemented yet.
 - weak hold behavior for non-control joints is documented but not implemented.

@@ -34,6 +34,8 @@ class TaskAdapter(DmControlTask):
         self.task_state: TaskState = TASK_NOT_STARTED
         self.task_payload: dict[str, Any] = {}
         self._events: list[TaskEventState] = []
+        self._paused_at: float | None = None
+        self._paused_seconds = 0.0
 
     def scene_path(self) -> str:
         return str(self.task_config.get("mjcf_path", ""))
@@ -46,10 +48,36 @@ class TaskAdapter(DmControlTask):
             "trial_id": trial_context.get("trial_id", ""),
         }
         self._events.clear()
+        self._paused_at = None
+        self._paused_seconds = 0.0
 
     def start_trial(self, sim_time: float) -> None:
+        self._paused_at = None
+        self._paused_seconds = 0.0
         self.task_state = TASK_RUNNING
         self.task_payload["started_sim_time"] = sim_time
+        self.task_payload["paused"] = False
+
+    @property
+    def is_paused(self) -> bool:
+        return self._paused_at is not None
+
+    def set_paused(self, sim_time: float, paused: bool) -> None:
+        if self.task_state != TASK_RUNNING:
+            raise ValueError("Only a running task can pause or resume")
+        if paused == self.is_paused:
+            return
+        if paused:
+            self._paused_at = sim_time
+        else:
+            self._paused_seconds += max(0.0, sim_time - self._paused_at)
+            self._paused_at = None
+        self.task_payload["paused"] = paused
+        self.emit_event(TaskEventState("task_paused" if paused else "task_resumed"))
+
+    def trial_time(self, sim_time: float) -> float:
+        """A clock shared by timeout and stable-success checks, excluding pauses."""
+        return (self._paused_at if self.is_paused else sim_time) - self._paused_seconds
 
     def stop_trial(self, sim_time: float, reason: str) -> None:
         if self.task_state not in {TASK_SUCCESS, TASK_FAILURE, TASK_TIMEOUT}:

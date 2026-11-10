@@ -63,10 +63,7 @@ The existing teleop server already uses ROS2 to control the real robot or simula
 - Start the ROS2 node when SimulatorServer starts so `/motion/upper_body_debug` can be discovered before scene load.
 - Require ROS2 for normal startup. If ROS2 is unavailable, startup should fail.
 
-- Publish `/research/sim/state` when simulator state should be recorded outside the gRPC stream.
-- Publish `/research/sim/event` for task success, failure, contact milestones, reset metadata, or other discrete task events.
-
-These topics are optional and best treated as fire-and-forget data taps. The simulator must continue running even when no ROS2 subscriber is present. The telemetry server is the passive subscriber and owns attribution to the active trial.
+The ROS bridge also publishes `/research/sim/state` as `std_msgs/String` containing versioned `simulation_state_v1` JSON. Configure `ros.simulation_state_topic` and `ros.simulation_state_rate_hz` (default 60 Hz). Each unique active-trial frame contains its trial ID, sequence, simulator time/UTC, MuJoCo world-frame object poses, contacts and task metrics. Robot feedback remains on JointState. Publication reads the latest immutable frame without consuming task events, stepping physics or waiting for telemetry. Telemetry subscribes passively, validates trial attribution and writes JSONL; it needs no simulation gRPC/proto dependency. A separate `/research/sim/event` publisher is not added; telemetry derives task-state changes from the state stream.
 
 ## Current TeleopServer Integration
 
@@ -92,7 +89,7 @@ no TeleopServer profile change is needed.
 
 The fake-joints message can contain only control joints or append base
 pseudo-joints. `ros.fake_base_joint_names` lists the channels validated and
-ignored for the fixed base (defaults: `linear`, `linear_y`, `angular`,
+ignored for the fixed base (defaults: `linear_x`, `linear_y`, `angular`, `linear`,
 `linear_scale`, `angular_scale`). Unknown names, duplicate names, non-finite
 values and mismatched lengths remain invalid. C02 and W1 enable
 `allow_partial_commands` and accept named subsets for acquisition, reset/stop,
@@ -128,14 +125,24 @@ Load/reset the scene before StartTeleop. Physics and `/joint_states` must keep
 running before StartControl. Stream valid V3 SyncRobot requests, then invoke
 StartControl with the returned teleop session ID and client ID. StartControl
 success starts acquisition; tracking begins only after the teleop hold and
-feedback checks pass. StopControl/StopTeleop before loading or resetting the
-next scene; resetting while mode is enabled is rejected. Scene and viewer
+feedback checks pass. In the current ROS transports, StopControl alone does not
+disable mode; the existing load/reset guard therefore requires mode exit,
+currently provided through StopTeleop. Resetting while mode is enabled is rejected. Scene and viewer
 resets discard previous commands and hold the current reset pose. Re-entering
 mode seeds the jump filter from measured joints; disabling mode holds the last
 target.
 
 `ResearchSimulationService` is unchanged. The experimental session ID and V3
 teleop session ID are separate client-side identifiers.
+
+HTC now uses one Teleop session per trial: confirm StopTeleop
+success and finalize the previous trial, let Simulator load/reset robot and task
+objects while mode is disabled, then automatically create the next session and
+synchronize fresh state. Wait for A before registering/starting the next trial and
+control. Reset occurs every trial; Teleop ResetControl is not used. This preserves
+the existing mode guard and confines implementation changes to HTC Research's
+orchestration, session resources, UI and buttons. HTC implements this sequence; real-service acceptance remains pending. See [current experiment flow](docs/EXPERIMENT_FLOW.md)
+and the [lifecycle design and validation](docs/RESEARCH_LIFECYCLE_RECOMMENDATIONS.md).
 
 Source a native ROS workspace providing compiled `crb_ros_msg` type support,
 not just its Python message definitions. The commands below use the local
@@ -258,7 +265,7 @@ speed still depends on each physics cycle fitting within the configured
 period. Viewer mode uses the same configured physics timestep and keeps its
 own dm_control clock; it does not start the headless driver.
 
-`SimulationEngine` is the only owner of the fixed-rate loop. ROS2 callbacks update `CommandBuffer` state only. MuJoCo stepping is requested by the engine through the runtime. `StartTrial` and `StopTrial` mark trial attribution; they do not start or stop the physics loop.
+`SimulationEngine` is the only owner of the fixed-rate loop. ROS2 callbacks update `CommandBuffer` state only. MuJoCo stepping is requested by the engine through the runtime. `StartTrial` and `StopTrial` manage trial attribution and task lifecycle/clock; they do not start or stop the physics loop or change ROS mode.
 
 Task-specific behavior should live in `TaskAdapter` implementations with `before_step` and `after_step` hooks for reset rules, metrics, success/failure checks, and event emission.
 
@@ -414,6 +421,6 @@ terminal first.
 
 ## Current Status
 
-This is an early implementation with the gRPC service surface, generated protocol code, `SimulationEngine` fixed-loop ownership, `CommandBuffer`, dm_control `TaskAdapter` subclasses, robot config validation, robot assets selected by `robot_type`, a `dm_control` runtime path, simulator-owned robot assets with position actuators, ROS2 bridge basics, viewer scene reload on `LoadTask`, and first-pass `pick_place`, `push_t`, and `insert_block` task scenes/adapters. Unity-side task-metric handling, optional research observation topics, contact extraction, and task geometry tuning are the next implementation layer.
+This is an early implementation with the gRPC service surface, generated protocol code, `SimulationEngine` fixed-loop ownership, `CommandBuffer`, dm_control `TaskAdapter` subclasses, robot config validation, robot assets selected by `robot_type`, a `dm_control` runtime path, simulator-owned robot assets with position actuators, ROS2 bridge basics, viewer scene reload on `LoadTask`, and first-pass `pick_place`, `push_t`, and `insert_block` task scenes/adapters. HTC already consumes task metrics and task events and displays the server countdown. Current HTC Research requires the simulator; local task-objective components are not an enabled fallback. HTC now closes each Teleop session before simulator load/reset. ROS simulation-state recording is implemented and has passed PC three-service validation. Contact extraction and task geometry tuning remain follow-up work; HTC validation of the newly added recording streams remains pending.
 
-See [Experiment Architecture and Call Flow](docs/EXPERIMENT_FLOW.md) for the target three-service orchestration model.
+See [Current Research Experiment Flow](docs/EXPERIMENT_FLOW.md) for implemented orchestration and pending real-service validation.

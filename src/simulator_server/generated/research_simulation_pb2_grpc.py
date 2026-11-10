@@ -54,6 +54,11 @@ class ResearchSimulationServiceStub(object):
                 request_serializer=research__simulation__pb2.StopTrialRequest.SerializeToString,
                 response_deserializer=research__simulation__pb2.StopTrialResponse.FromString,
                 _registered_method=True)
+        self.SetTrialPaused = channel.unary_unary(
+                '/research_simulation.ResearchSimulationService/SetTrialPaused',
+                request_serializer=research__simulation__pb2.SetTrialPausedRequest.SerializeToString,
+                response_deserializer=research__simulation__pb2.SetTrialPausedResponse.FromString,
+                _registered_method=True)
         self.StreamSimulationState = channel.unary_stream(
                 '/research_simulation.ResearchSimulationService/StreamSimulationState',
                 request_serializer=research__simulation__pb2.StateStreamRequest.SerializeToString,
@@ -93,6 +98,12 @@ class ResearchSimulationServiceServicer(object):
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def SetTrialPaused(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
     def StreamSimulationState(self, request, context):
         """Missing associated documentation comment in .proto file."""
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
@@ -127,6 +138,11 @@ def add_ResearchSimulationServiceServicer_to_server(servicer, server):
                     servicer.StopTrial,
                     request_deserializer=research__simulation__pb2.StopTrialRequest.FromString,
                     response_serializer=research__simulation__pb2.StopTrialResponse.SerializeToString,
+            ),
+            'SetTrialPaused': grpc.unary_unary_rpc_method_handler(
+                    servicer.SetTrialPaused,
+                    request_deserializer=research__simulation__pb2.SetTrialPausedRequest.FromString,
+                    response_serializer=research__simulation__pb2.SetTrialPausedResponse.SerializeToString,
             ),
             'StreamSimulationState': grpc.unary_stream_rpc_method_handler(
                     servicer.StreamSimulationState,
@@ -247,6 +263,33 @@ class ResearchSimulationService(object):
             '/research_simulation.ResearchSimulationService/StopTrial',
             research__simulation__pb2.StopTrialRequest.SerializeToString,
             research__simulation__pb2.StopTrialResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def SetTrialPaused(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/research_simulation.ResearchSimulationService/SetTrialPaused',
+            research__simulation__pb2.SetTrialPausedRequest.SerializeToString,
+            research__simulation__pb2.SetTrialPausedResponse.FromString,
             options,
             channel_credentials,
             insecure,

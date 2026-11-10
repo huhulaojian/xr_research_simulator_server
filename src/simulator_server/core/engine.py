@@ -135,6 +135,16 @@ class SimulationEngine:
                 self.active_trial_id = ""
             return sim_time
 
+    async def set_trial_paused(self, trial_id: str, paused: bool) -> float:
+        with self._lock:
+            if not trial_id or trial_id != self.active_trial_id or self.active_task is None:
+                raise ValueError("No matching active trial")
+            if self.latest_frame is None:
+                raise ValueError("Wait for the first simulation frame before pausing")
+            sim_time = self.latest_frame.sim_time
+            self.active_task.set_paused(sim_time, paused)
+            return sim_time
+
     async def get_latest_frame(self) -> SimulationFrame | None:
         return self.get_latest_frame_sync()
 

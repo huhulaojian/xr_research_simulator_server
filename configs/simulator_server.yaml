@@ -12,6 +12,8 @@ simulation:
   fixed_step_loop: true
 
 ros:
+  simulation_state_topic: "/research/sim/state"
+  simulation_state_rate_hz: 60.0
   enabled: true
   require_ros: true
   start_node_on_server_start: true
@@ -27,7 +29,8 @@ ros:
   fake_joint_data_topic: "/joint_data"
   fake_teleoperation_switch_service: "/switch_teleoperation"
   # Validated but ignored by this fixed-base simulator; all other names must be control joints.
-  fake_base_joint_names: [linear, linear_y, angular, linear_scale, angular_scale]
+  # C02 uses linear_x; retain linear for the current W1/W2 transport profiles.
+  fake_base_joint_names: [linear_x, linear_y, angular, linear, linear_scale, angular_scale]
   joint_command_mode: "position"
   joint_data_requires_names: true
   command_application: "actuator_control"

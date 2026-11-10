@@ -79,15 +79,21 @@ def pose_to_pb(pose: PoseState) -> pb.Pose:
     )
 
 
-def frame_to_pb(frame: SimulationFrame) -> pb.SimulationStateFrame:
+def frame_to_pb(
+    frame: SimulationFrame,
+    *,
+    include_robot: bool = True,
+    include_objects: bool = True,
+    include_contacts: bool = True,
+) -> pb.SimulationStateFrame:
     return pb.SimulationStateFrame(
         trial_id=frame.trial_id,
         sequence=frame.sequence,
         sim_time=frame.sim_time,
         timestamp_utc_ms=frame.timestamp_utc_ms,
-        robot=robot_state_to_pb(frame.robot),
-        object_poses=[object_pose_to_pb(obj) for obj in frame.object_poses],
-        contacts=[contact_to_pb(contact) for contact in frame.contacts],
+        robot=robot_state_to_pb(frame.robot) if include_robot and frame.robot is not None else None,
+        object_poses=[object_pose_to_pb(obj) for obj in frame.object_poses] if include_objects else [],
+        contacts=[contact_to_pb(contact) for contact in frame.contacts] if include_contacts else [],
         task_metrics=pb.TaskMetrics(
             task_state=frame.task_state,
             payload_json=json.dumps(frame.task_payload, ensure_ascii=True, sort_keys=True),

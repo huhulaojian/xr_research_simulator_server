@@ -458,6 +458,13 @@
       </body>
     </body>
   </worldbody>
+  <contact>
+    <!-- These nested wrist housings overlap in the imported convex mesh collision
+         geometry across the pitch joint. Exclude only their internal contact;
+         both housings retain collisions with the rest of the robot and scene. -->
+    <exclude body1="left_wrist_yaw_link" body2="left_wrist_roll_link"/>
+    <exclude body1="right_wrist_yaw_link" body2="right_wrist_roll_link"/>
+  </contact>
   <actuator>
     <position name="left_shoulder_pitch_joint_position" joint="left_shoulder_pitch_joint" kp="300"/>
     <position name="left_shoulder_roll_joint_position" joint="left_shoulder_roll_joint" kp="300"/>

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import json
 import threading
 from typing import Any
 
@@ -10,6 +11,7 @@ from simulator_server.config import RosConfig
 from simulator_server.control.command_buffer import CommandBuffer
 from simulator_server.core.engine import SimulationEngine
 from simulator_server.robots.robot_config import load_robot_config
+from simulator_server.ros.state_message import simulation_state_payload
 
 
 class RosBridge:
@@ -35,6 +37,8 @@ class RosBridge:
         self._joint_state_publisher: Any | None = None
         self._robot_feedback_publishers: dict[str, list[tuple[Any, list[str] | None]]] = {}
         self._motion_status_publisher: Any | None = None
+        self._simulation_state_publisher: Any | None = None
+        self._last_simulation_frame = None
 
     def start(self) -> None:
         try:
@@ -103,6 +107,8 @@ class RosBridge:
             1.0 / self.config.motion_status_rate_hz, self._publish_motion_status
         )
         self._publish_motion_status()
+        self._simulation_state_publisher = self._node.create_publisher(String, self.config.simulation_state_topic, 10)
+        self._node.create_timer(1.0 / self.config.simulation_state_rate_hz, self._publish_simulation_state)
 
         self._executor = SingleThreadedExecutor()
         self._executor.add_node(self._node)
@@ -201,3 +207,23 @@ class RosBridge:
             split_message.position = [message.position[index] for index in indices]
             split_message.velocity = [message.velocity[index] for index in indices]
             publisher.publish(split_message)
+
+    def _publish_simulation_state(self) -> None:
+        if self._simulation_state_publisher is None:
+            return
+        frame = self.engine.get_latest_frame_sync()
+        if frame is None or not frame.trial_id:
+            return
+        key = (frame.trial_id, frame.sequence)
+        if key == self._last_simulation_frame:
+            return
+        from std_msgs.msg import String
+        message = String()
+        try:
+            message.data = json.dumps(simulation_state_payload(frame), separators=(",", ":"), allow_nan=False)
+        except (TypeError, ValueError) as error:
+            # An invalid observation must not stop the ROS executor's command callbacks.
+            logger.warning("Skipping invalid simulation state observation: {}", error)
+            return
+        self._simulation_state_publisher.publish(message)
+        self._last_simulation_frame = key

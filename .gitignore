@@ -37,6 +37,7 @@ log/
 logs/
 tmp/
 temp/
+.local/macos/
 
 # Editor and OS files
 .idea/

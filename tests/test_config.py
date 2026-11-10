@@ -99,7 +99,7 @@ def test_default_config_exposes_both_ros_transports():
     assert config.fake_joint_data_topic == "/joint_data"
     assert config.fake_teleoperation_switch_service == "/switch_teleoperation"
     assert config.fake_base_joint_names == (
-        "linear", "linear_y", "angular", "linear_scale", "angular_scale"
+        "linear_x", "linear_y", "angular", "linear", "linear_scale", "angular_scale"
     )
 
 

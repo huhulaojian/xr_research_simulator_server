@@ -202,6 +202,26 @@ def test_placeholder_scene_includes_additional_feedback_configuration(simulator)
     assert len(scene.robot_config.joint_min) == len(scene.robot_config.joint_max) == 39
 
 
+@pytest.mark.parametrize("base_names", [
+    ["linear_x", "linear_y", "angular"],
+    ["linear", "linear_y", "angular", "linear_scale", "angular_scale"],
+])
+def test_fake_joint_wire_commands_accept_current_and_legacy_base_names(simulator, base_names):
+    engine, bridge = simulator
+    asyncio.run(engine.load_task("CASBOT_02_7DA", "empty"))
+    assert _switch(bridge, True).success
+    targets = list(engine.command_buffer.snapshot().target_positions)
+    targets[0] += 0.1
+    bridge._handle_fake_joint_data(SimpleNamespace(
+        name=engine.command_buffer.control_joint_names + base_names,
+        position=targets + [0.0] * len(base_names),
+    ))
+    snapshot = engine.command_buffer.snapshot()
+    assert snapshot.last_reject_reason == ""
+    assert snapshot.target_positions == targets
+    assert snapshot.last_received_monotonic is not None
+
+
 def test_fake_joint_commands_strip_only_configured_base_channels(simulator):
     engine, bridge = simulator
     asyncio.run(engine.load_task("CASBOT_02_7DA", "empty"))
@@ -422,3 +442,41 @@ def test_ros_entities_expose_both_transports_with_shared_lifecycle(simulator, mo
         assert statuses[-1].data == "mode: IDLE"
     finally:
         bridge.stop()
+
+
+def test_simulation_state_publisher_is_passive_and_includes_full_object_state(simulator, monkeypatch):
+    import json
+    from simulator_server.runtime.base import SimulationFrame, ObjectPoseState, PoseState, ContactState
+    engine, bridge = simulator
+    std_msgs = ModuleType('std_msgs'); std_msgs_msg = ModuleType('std_msgs.msg')
+    std_msgs_msg.String = SimpleNamespace; std_msgs.msg = std_msgs_msg
+    monkeypatch.setitem(sys.modules, 'std_msgs', std_msgs)
+    monkeypatch.setitem(sys.modules, 'std_msgs.msg', std_msgs_msg)
+    frame = SimulationFrame('trial', 1, .01, 123456, None,
+        [ObjectPoseState('cube', PoseState((1, 2, 3), (0, 0, 0, 1)))],
+        [ContactState('contact', 'table', 'cube', '', 'cube', (1, 2, 0), (0, 0, 1), 2.5)],
+        'running', {'elapsed': .01})
+    engine.latest_frame = frame
+    messages = []
+    bridge._simulation_state_publisher = SimpleNamespace(publish=messages.append)
+    bridge._publish_simulation_state(); bridge._publish_simulation_state()
+    assert len(messages) == 1
+    data = json.loads(messages[0].data)
+    assert data['schema_version'] == 'simulation_state_v1'
+    assert data['trial_id'] == 'trial' and data['sequence'] == 1
+    assert data['object_poses'][0]['pose']['position'] == dict(x=1, y=2, z=3)
+    assert data['object_poses'][0]['pose']['rotation']['w'] == 1
+    assert data['contacts'][0]['normal_force'] == 2.5
+    assert data['contacts'][0]['normal']['z'] == 1
+    assert json.loads(data['task_metrics']['payload_json']) == {'elapsed': .01}
+    engine.latest_frame = replace(frame, trial_id='next')
+    bridge._publish_simulation_state()
+    assert len(messages) == 2
+    engine.latest_frame = replace(frame, trial_id='')
+    bridge._publish_simulation_state()
+    assert len(messages) == 2
+    assert not engine.command_buffer.snapshot().teleoperation_enabled
+
+    engine.latest_frame = replace(frame, sim_time=float('nan'), sequence=2)
+    bridge._publish_simulation_state()
+    assert len(messages) == 2, "Invalid observation must not raise into the ROS command executor"

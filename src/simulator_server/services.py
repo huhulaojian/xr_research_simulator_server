@@ -53,6 +53,13 @@ class ResearchSimulationServicer(
         except Exception as exc:
             return pb.StopTrialResponse(ack=ack(False, str(exc)), sim_time=0.0)
 
+    async def SetTrialPaused(self, request, context):
+        try:
+            sim_time = await self.engine.set_trial_paused(request.trial_id, request.paused)
+            return pb.SetTrialPausedResponse(ack=ack(True, "paused" if request.paused else "resumed"), sim_time=sim_time)
+        except Exception as exc:
+            return pb.SetTrialPausedResponse(ack=ack(False, str(exc)))
+
     async def StreamSimulationState(self, request, context):
         rate_hz = request.target_rate_hz or self.config.simulation.default_stream_rate_hz
         rate_hz = min(max(rate_hz, 1.0), self.config.simulation.max_stream_rate_hz)
@@ -61,7 +68,12 @@ class ResearchSimulationServicer(
         while await self.engine.is_trial_active(request.trial_id):
             frame = await self.engine.get_latest_frame()
             if frame is not None and frame.trial_id == request.trial_id:
-                yield frame_to_pb(frame)
+                yield frame_to_pb(
+                    frame,
+                    include_robot=request.include_robot,
+                    include_objects=request.include_objects,
+                    include_contacts=request.include_contacts,
+                )
             await asyncio.sleep(sleep_seconds)
 
     async def StreamTaskEvents(self, request, context):

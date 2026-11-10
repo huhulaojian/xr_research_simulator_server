@@ -60,15 +60,21 @@ class RosConfig:
     command_application: str
     accept_joint_data_only_when_teleoperation_enabled: bool
     on_disable: str
+    simulation_state_topic: str = "/research/sim/state"
+    simulation_state_rate_hz: float = 60.0
     motion_status_topic: str = "/motion/status"
     motion_status_rate_hz: float = 10.0
     fake_joint_data_topic: str = "/joint_data"
     fake_teleoperation_switch_service: str = "/switch_teleoperation"
     fake_base_joint_names: tuple[str, ...] = (
-        "linear", "linear_y", "angular", "linear_scale", "angular_scale"
+        "linear_x", "linear_y", "angular", "linear", "linear_scale", "angular_scale"
     )
 
     def __post_init__(self) -> None:
+        if not self.simulation_state_topic.startswith("/") or self.simulation_state_topic == "/" or any(c.isspace() for c in self.simulation_state_topic):
+            raise ValueError("ros.simulation_state_topic must be an absolute topic name")
+        if not math.isfinite(self.simulation_state_rate_hz) or self.simulation_state_rate_hz <= 0:
+            raise ValueError("ros.simulation_state_rate_hz must be finite and positive")
         if not self.fake_joint_data_topic or not self.fake_teleoperation_switch_service:
             raise ValueError("fake-joints topic and switch service must be non-empty")
         if (
@@ -181,6 +187,8 @@ def load_config(path: str | Path) -> AppConfig:
                 ros.get("accept_joint_data_only_when_teleoperation_enabled", True)
             ),
             on_disable=ros.get("on_disable", "hold_last_target"),
+            simulation_state_topic=ros.get("simulation_state_topic", "/research/sim/state"),
+            simulation_state_rate_hz=float(ros.get("simulation_state_rate_hz", 60.0)),
             motion_status_topic=ros.get("motion_status_topic", "/motion/status"),
             motion_status_rate_hz=float(ros.get("motion_status_rate_hz", 10.0)),
             fake_joint_data_topic=ros.get("fake_joint_data_topic", "/joint_data"),

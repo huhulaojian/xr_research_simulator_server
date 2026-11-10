@@ -49,6 +49,11 @@ control_joint_names:
 - right_pinky_proximal_joint
 - right_pinky_distal_joint
 
+# Start each task/trial with bent elbows so the forearms are raised. Angles in radians.
+initial_joint_positions:
+  left_elbow_pitch_joint: -1.57
+  right_elbow_pitch_joint: -1.57
+
 # Asset source resolves from the simulator repository root.
 asset:
   source: assets/robots/CASBOT02_7dof_with_Brainco/CASBOT02_ENCOS_7dof_shell_20251015.xml

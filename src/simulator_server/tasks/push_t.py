@@ -55,6 +55,9 @@ class PushTTaskAdapter(TaskAdapter):
         object_yaw_radians: float,
         object_linear_speed: float,
     ) -> None:
+        if self.is_paused:
+            return
+        sim_time = self.trial_time(sim_time)
         elapsed = max(0.0, sim_time - self._started_sim_time)
         time_limit = float(self.task_config.get("time_limit_seconds", 120.0))
         remaining = max(0.0, time_limit - elapsed)
