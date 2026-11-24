@@ -8,6 +8,7 @@ from typing import Any
 import yaml
 
 from simulator_server.config import AppConfig
+from simulator_server.control.finger_motion import FingerMotionConfig
 
 
 @dataclass(frozen=True)
@@ -17,6 +18,8 @@ class RobotConfig:
     initial_joint_positions: dict[str, float] = field(default_factory=dict)
     allow_partial_commands: bool = False
     joint_state_topics: dict[str, list[str] | None] = field(default_factory=dict)
+    discrete_joint_names: list[str] = field(default_factory=list)
+    finger_motion: FingerMotionConfig | None = None
 
 
 def load_robot_config(config: AppConfig, robot_type: str) -> RobotConfig:
@@ -38,6 +41,14 @@ def read_robot_config(path: Path) -> RobotConfig:
             raise ValueError(f"Duplicate control joint name in {path}: {item}")
         seen.add(item)
         joint_names.append(item)
+
+    discrete_names = data.get("discrete_joint_names", [])
+    if (
+        not isinstance(discrete_names, list)
+        or any(not isinstance(name, str) or name not in joint_names for name in discrete_names)
+        or len(set(discrete_names)) != len(discrete_names)
+    ):
+        raise ValueError("discrete_joint_names must be unique configured control joints")
 
     feedback_names = data.get("additional_feedback_joint_names", [])
     if not isinstance(feedback_names, list):
@@ -86,6 +97,8 @@ def read_robot_config(path: Path) -> RobotConfig:
         initial_joint_positions=initial_positions,
         allow_partial_commands=allow_partial,
         joint_state_topics=feedback_topics,
+        discrete_joint_names=discrete_names,
+        finger_motion=FingerMotionConfig.from_mapping(data["finger_motion"]) if "finger_motion" in data else None,
     )
 
 

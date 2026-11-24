@@ -39,6 +39,13 @@ class SimulationEngine:
         self._events: deque[SimulationEvent] = deque(maxlen=1000)
         self._scene_revision = 0
 
+    def acquisition_asset_manifest(self):
+        from simulator_server.acquisition_assets import source_manifest
+        with self._lock:
+            if self.current_scene is None or self.active_task is None:
+                raise RuntimeError("Load and reset a task before reporting asset files")
+            return source_manifest(self.config, self.current_scene, self.active_task.task_config)
+
     async def start(self) -> None:
         if self._loop_task is None:
             self._loop_task = asyncio.create_task(self._run_loop())
@@ -116,6 +123,7 @@ class SimulationEngine:
             teleoperation_enabled=teleoperation_enabled,
             control_joint_names=robot_config.control_joint_names,
             allow_partial_commands=robot_config.allow_partial_commands,
+            discrete_joint_names=robot_config.discrete_joint_names,
         )
 
     async def start_trial(self, trial_id: str) -> float:
@@ -246,7 +254,7 @@ class SimulationEngine:
                 object_poses=frame.object_poses,
                 contacts=frame.contacts,
                 task_state=task_state,
-                task_payload=task_payload,
+                task_payload={**task_payload, **frame.task_payload},
             )
             for task_event in self.active_task.drain_events():
                 self._events.append(
@@ -259,7 +267,7 @@ class SimulationEngine:
                         reason=task_event.reason,
                         actor_id=task_event.actor_id,
                         target_object_id=task_event.target_object_id,
-                        payload=task_event.payload,
+                        payload={**task_event.payload, **frame.task_payload},
                     )
                 )
         self.latest_frame = frame

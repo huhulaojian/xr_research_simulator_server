@@ -1,13 +1,16 @@
 <mujoco model="pick_place_scene_bodies">
   <worldbody>
-    <body name="table" pos="0.55 0 0.98">
+    <body name="table" pos="0.55 0 0.95">
+      <!-- Rigid support under load. Priority prevents soft object/robot defaults
+           diluting this contact; 10 ms time constant is 2x the 5 ms step. -->
       <geom name="pick_place_table_geom"
             type="box"
             size="0.35 0.35 0.04"
+            priority="3" solref="0.01 1" solimp="0.999 0.999 0.001" margin="0"
             rgba="0.45 0.45 0.45 1"/>
     </body>
 
-    <body name="receiver" pos="0.4 0.1 1.02">
+    <body name="receiver" pos="0.4 0.1 0.99">
       <geom name="pick_place_receiver_geom"
             type="box"
             size="0.04 0.04 0.005"
@@ -16,7 +19,7 @@
             rgba="0.1 0.7 0.2 0.35"/>
     </body>
 
-    <body name="pick_place_primary_object" pos="0.40 -0.1 1.04">
+    <body name="pick_place_primary_object" pos="0.40 -0.05 1.03">
       <freejoint name="pick_place_primary_object_freejoint"/>
       <geom name="pick_place_primary_object_geom"
             type="box"

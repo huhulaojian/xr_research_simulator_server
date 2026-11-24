@@ -1,56 +1,48 @@
-<mujoco model="insert_block_scene_bodies">
+<mujoco model="insert_block_round_bodies">
   <worldbody>
-    <body name="table" pos="0.55 0 0.98">
-      <geom name="insert_block_table_geom"
-            type="box"
-            size="0.40 0.35 0.04"
-            rgba="0.45 0.45 0.45 1"/>
+    <body name="table" pos=".55 0 .95">
+      <geom name="insert_block_table_geom" type="box" size=".4 .35 .04" priority="3" condim="6" friction=".8 .004 .003" solref=".01 1" solimp=".999 .999 .001" margin="0" rgba=".45 .45 .45 1" />
     </body>
-
-    <body name="receiver" pos="0.64 0 1.16">
-      <geom name="insert_block_socket_left_wall"
-            type="box"
-            pos="0 0.045 0"
-            size="0.08 0.008 0.045"
-            rgba="0.15 0.35 0.85 1"/>
-      <geom name="insert_block_socket_right_wall"
-            type="box"
-            pos="0 -0.045 0"
-            size="0.08 0.008 0.045"
-            rgba="0.15 0.35 0.85 1"/>
-      <geom name="insert_block_socket_top_wall"
-            type="box"
-            pos="0 0 0.045"
-            size="0.08 0.045 0.008"
-            rgba="0.15 0.35 0.85 1"/>
-      <geom name="insert_block_socket_bottom_wall"
-            type="box"
-            pos="0 0 -0.045"
-            size="0.08 0.045 0.008"
-            rgba="0.15 0.35 0.85 1"/>
-      <geom name="insert_block_socket_back_wall"
-            type="box"
-            pos="0.08 0 0"
-            size="0.008 0.045 0.045"
-            rgba="0.15 0.35 0.85 1"/>
+    <body name="receiver" pos=".48 .14 1.0276572536" quat=".7071067811865476 0 0 .7071067811865476">
+      <freejoint name="receiver_freejoint" />
+      <geom name="insert_block_sleeve_wall_00" type="box" pos="0 0.0275 0" quat="1 0 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_wall_01" type="box" pos="0 0.0269715952111 0.00536498385544" quat="0.995184726672 0.0980171403296 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_wall_02" type="box" pos="0 0.0254066871441 0.01052379439" quat="0.980785280403 0.195090322016 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_wall_03" type="box" pos="0 0.0228654143383 0.015278181408" quat="0.956940335732 0.290284677254 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_wall_04" type="box" pos="0 0.0194454364826 0.0194454364826" quat="0.923879532511 0.382683432365 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_wall_05" type="box" pos="0 0.015278181408 0.0228654143383" quat="0.881921264348 0.471396736826 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_wall_06" type="box" pos="0 0.01052379439 0.0254066871441" quat="0.831469612303 0.55557023302 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_wall_07" type="box" pos="0 0.00536498385544 0.0269715952111" quat="0.773010453363 0.634393284164 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_wall_08" type="box" pos="0 1.68388934883e-18 0.0275" quat="0.707106781187 0.707106781187 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_wall_09" type="box" pos="0 -0.00536498385544 0.0269715952111" quat="0.634393284164 0.773010453363 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_wall_10" type="box" pos="0 -0.01052379439 0.0254066871441" quat="0.55557023302 0.831469612303 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_wall_11" type="box" pos="0 -0.015278181408 0.0228654143383" quat="0.471396736826 0.881921264348 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_wall_12" type="box" pos="0 -0.0194454364826 0.0194454364826" quat="0.382683432365 0.923879532511 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_wall_13" type="box" pos="0 -0.0228654143383 0.015278181408" quat="0.290284677254 0.956940335732 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_wall_14" type="box" pos="0 -0.0254066871441 0.01052379439" quat="0.195090322016 0.980785280403 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_wall_15" type="box" pos="0 -0.0269715952111 0.00536498385544" quat="0.0980171403296 0.995184726672 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_wall_16" type="box" pos="0 -0.0275 3.36777869766e-18" quat="6.12323399574e-17 1 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_wall_17" type="box" pos="0 -0.0269715952111 -0.00536498385544" quat="-0.0980171403296 0.995184726672 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_wall_18" type="box" pos="0 -0.0254066871441 -0.01052379439" quat="-0.195090322016 0.980785280403 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_wall_19" type="box" pos="0 -0.0228654143383 -0.015278181408" quat="-0.290284677254 0.956940335732 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_wall_20" type="box" pos="0 -0.0194454364826 -0.0194454364826" quat="-0.382683432365 0.923879532511 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_wall_21" type="box" pos="0 -0.015278181408 -0.0228654143383" quat="-0.471396736826 0.881921264348 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_wall_22" type="box" pos="0 -0.01052379439 -0.0254066871441" quat="-0.55557023302 0.831469612303 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_wall_23" type="box" pos="0 -0.00536498385544 -0.0269715952111" quat="-0.634393284164 0.773010453363 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_wall_24" type="box" pos="0 -5.05166804648e-18 -0.0275" quat="-0.707106781187 0.707106781187 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_wall_25" type="box" pos="0 0.00536498385544 -0.0269715952111" quat="-0.773010453363 0.634393284164 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_wall_26" type="box" pos="0 0.01052379439 -0.0254066871441" quat="-0.831469612303 0.55557023302 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_wall_27" type="box" pos="0 0.015278181408 -0.0228654143383" quat="-0.881921264348 0.471396736826 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_wall_28" type="box" pos="0 0.0194454364826 -0.0194454364826" quat="-0.923879532511 0.382683432365 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_wall_29" type="box" pos="0 0.0228654143383 -0.015278181408" quat="-0.956940335732 0.290284677254 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_wall_30" type="box" pos="0 0.0254066871441 -0.01052379439" quat="-0.980785280403 0.195090322016 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_wall_31" type="box" pos="0 0.0269715952111 -0.00536498385544" quat="-0.995184726672 0.0980171403296 0 0" size="0.09 0.005000000000000001 0.00320097060911" mass="0.00109375" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
+      <geom name="insert_block_sleeve_back" type="cylinder" pos="0.094 0 0" quat=".7071067811865476 0 .7071067811865476 0" size="0.0326572536022 0.004" mass=".005" condim="6" friction="1 .004 .0002" rgba=".15 .35 .85 1" />
     </body>
-
-    <body name="insert_block_target" pos="0.56 0 1.16">
-      <geom name="insert_block_target_geom"
-            type="box"
-            size="0.005 0.035 0.035"
-            contype="0"
-            conaffinity="0"
-            rgba="0.1 0.8 0.25 0.35"/>
-    </body>
-
-    <body name="insert_block_object" pos="0.38 0 1.045">
-      <freejoint name="insert_block_object_freejoint"/>
-      <geom name="insert_block_object_geom"
-            type="box"
-            size="0.06 0.02 0.02"
-            mass="0.06"
-            rgba="0.9 0.25 0.1 1"/>
+    <body name="insert_block_target" pos=".48 0.05 1.0276572536" quat=".7071067811865476 0 0 .7071067811865476" />
+    <body name="insert_block_object" pos=".48 -.16 1.0125" quat=".7071067811865476 0 0 .7071067811865476">
+      <freejoint name="insert_block_object_freejoint" />
+      <geom name="insert_block_object_geom" type="cylinder" quat=".7071067811865476 0 .7071067811865476 0" size="0.0175 0.07" mass=".06" condim="6" friction=".8 .004 .003" rgba=".9 .25 .1 1" />
     </body>
   </worldbody>
 </mujoco>

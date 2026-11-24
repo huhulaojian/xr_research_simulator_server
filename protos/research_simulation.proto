@@ -38,6 +38,9 @@ message TrialContext {
   int32 randomized_order_index = 10;
   int64 layout_anchor_utc_ms = 11;
   string client_id = 12;
+  string purpose = 13;
+  string calibration_id = 14;
+  string practice_stage = 15;
 }
 
 message RobotConfig {

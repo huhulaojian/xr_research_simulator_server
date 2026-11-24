@@ -1,0 +1,323 @@
+{
+  "date": "2026-11-21",
+  "scope": "Unity EditMode ResearchTeleopSessionTests, fake services and input; no headset removal or sleep test",
+  "total": 78,
+  "passed": 78,
+  "failed": 0,
+  "duration_seconds": 4.3046363,
+  "production_source_modified": false,
+  "cases": [
+    {
+      "name": "ADoesNotAbortRunningTrialAndXIsIgnoredDuringTrial",
+      "result": "Passed"
+    },
+    {
+      "name": "ARegistersThenStartsSimulationThenControl",
+      "result": "Passed"
+    },
+    {
+      "name": "ARoutesTrackingToPauseAndPausedToResume",
+      "result": "Passed"
+    },
+    {
+      "name": "BCanCancelUnacknowledgedRegistrationAndFinalizeIt",
+      "result": "Passed"
+    },
+    {
+      "name": "BDuringRegistrationFinalizesWithoutStartingSimulationOrControl",
+      "result": "Passed"
+    },
+    {
+      "name": "BDuringSimulationResetWaitsForReplyAndDoesNotLaunch",
+      "result": "Passed"
+    },
+    {
+      "name": "BetweenTrialProgressFitsWithoutTruncatingTheCompletedLabel",
+      "result": "Passed"
+    },
+    {
+      "name": "BReturnsToConfigurationAndLaunchesAgainWithoutReconnecting",
+      "result": "Passed"
+    },
+    {
+      "name": "CapabilityFailureDoesNotCreateLaunchableDefaults",
+      "result": "Passed"
+    },
+    {
+      "name": "ClockPauseFailureBlocksControlTransitionAndAllowsExit",
+      "result": "Passed"
+    },
+    {
+      "name": "CloudLoginRequiredPreservesSourceAndDoesNotConnectOrLaunch",
+      "result": "Passed"
+    },
+    {
+      "name": "CompleteBindingsDisambiguateServerRows",
+      "result": "Passed"
+    },
+    {
+      "name": "ControllerAEventPausesThenResumesTheSameTrial",
+      "result": "Passed"
+    },
+    {
+      "name": "CountdownStaysBelowLogAndLeftAlignedWhenLogExpands",
+      "result": "Passed"
+    },
+    {
+      "name": "DifferentPhysicalRobotBetweenLivekitTrialsRequiresConfirmation",
+      "result": "Passed"
+    },
+    {
+      "name": "DisconnectButtonClosesAllConnectionsAfterTrialCleanup",
+      "result": "Passed"
+    },
+    {
+      "name": "DisconnectFailureKeepsConnectionsAndRecordingUntilRetrySucceeds",
+      "result": "Passed"
+    },
+    {
+      "name": "EachTrialEndsAndCreatesItsOwnSessionWithoutStopControl",
+      "result": "Passed"
+    },
+    {
+      "name": "EndDuringCapabilityQueryDrainsAndRejectsLateReply",
+      "result": "Passed"
+    },
+    {
+      "name": "EndDuringPendingLaunchWaitsAndEndsTheReturnedRemoteSession",
+      "result": "Passed"
+    },
+    {
+      "name": "ExitClearsOldErrorsOnlyAfterCleanupSucceeds",
+      "result": "Passed"
+    },
+    {
+      "name": "ExitDuringLaunchCleansReturnedSessionWithoutStartingTrial",
+      "result": "Passed"
+    },
+    {
+      "name": "ExitDuringTrialFinishNeverPreparesNextTrial",
+      "result": "Passed"
+    },
+    {
+      "name": "FailedRecordingFinalizationBlocksNextTrialAndRetriesOriginalOutcome",
+      "result": "Passed"
+    },
+    {
+      "name": "FailedStopBlocksResetAndKeepsTrialForRecovery",
+      "result": "Passed"
+    },
+    {
+      "name": "FullCapabilityAndFreshInputAreRequiredBeforeLaunch",
+      "result": "Passed"
+    },
+    {
+      "name": "GazeRaycastUsesTrackingToWorldTransform",
+      "result": "Passed"
+    },
+    {
+      "name": "GenericStopControlPreservesSessionUntilExplicitEnd",
+      "result": "Passed"
+    },
+    {
+      "name": "HeldResetSurvivesPendingTrialClockPauseButReleaseStillCancels",
+      "result": "Passed"
+    },
+    {
+      "name": "LastTrialFinishesWithoutAnotherLaunch",
+      "result": "Passed"
+    },
+    {
+      "name": "LateCapabilityReplyCannotReplaceAnotherSelection",
+      "result": "Passed"
+    },
+    {
+      "name": "LivekitPreparationUsesAccessIdentityAndEndsWithoutLaunch",
+      "result": "Passed"
+    },
+    {
+      "name": "LostConnectionReturnsToConfigurationAndFinalizesResearchWithoutAnotherLaunch",
+      "result": "Passed"
+    },
+    {
+      "name": "LostLivekitAccessBlocksFurtherControlBeforeCleanup",
+      "result": "Passed"
+    },
+    {
+      "name": "LostStartupReplyRequiresExplicitRecoveryWithTheSameRequest",
+      "result": "Passed"
+    },
+    {
+      "name": "MismatchedTaskEndEffectorNeverSendsStart",
+      "result": "Passed"
+    },
+    {
+      "name": "MissingSimulationObjectIsCachedUntilExplicitBindingRefresh",
+      "result": "Passed"
+    },
+    {
+      "name": "NewActualRevisionBetweenLivekitTrialsRequiresConfirmation",
+      "result": "Passed"
+    },
+    {
+      "name": "NextLivekitTrialReconnectsAndRetainsConfirmedControl",
+      "result": "Passed"
+    },
+    {
+      "name": "NextTrialHintStaysAtVisualCenterIndependentOfPanelAndLog",
+      "result": "Passed"
+    },
+    {
+      "name": "NextTrialKeepsRelativeConfigurationAndCreatesNewSession",
+      "result": "Passed"
+    },
+    {
+      "name": "ObservedProtectionFreezesClockOnceAndDoesNotAutoResume",
+      "result": "Passed"
+    },
+    {
+      "name": "OldConnectionCatalogCannotReplaceCurrentSelection",
+      "result": "Passed"
+    },
+    {
+      "name": "OutcomeHintSurvivesReturningToConfigurationAndCanBeDismissed(\"completed\",\"Trial succeeded\")",
+      "result": "Passed"
+    },
+    {
+      "name": "OutcomeHintSurvivesReturningToConfigurationAndCanBeDismissed(\"failed\",\"Trial failed\")",
+      "result": "Passed"
+    },
+    {
+      "name": "OutcomeHintSurvivesReturningToConfigurationAndCanBeDismissed(\"aborted\",\"Trial aborted\")",
+      "result": "Passed"
+    },
+    {
+      "name": "PendingRobotCleanupBlocksCompletionUntilExplicitRetry",
+      "result": "Passed"
+    },
+    {
+      "name": "ProtectiveClockFailureBlocksResumeAndAllowsCleanup",
+      "result": "Passed"
+    },
+    {
+      "name": "ProtectivePauseFreezesClockEvenWhenInputCannotResume",
+      "result": "Passed"
+    },
+    {
+      "name": "RegistrationRetryKeepsOriginalTimestampAfterLostAcknowledgement",
+      "result": "Passed"
+    },
+    {
+      "name": "RejectedLaunchLeavesTaskAndInputsReadyForExplicitRetry",
+      "result": "Passed"
+    },
+    {
+      "name": "RejectedStopRetainsSessionAndBlocksAnotherLaunch",
+      "result": "Passed"
+    },
+    {
+      "name": "RelativeDropdownSendsRelativeInStartTeleopRequest",
+      "result": "Passed"
+    },
+    {
+      "name": "ResearchCatalogRefreshRequestsTheSelectedServerSource",
+      "result": "Passed"
+    },
+    {
+      "name": "ResearchKeepsSharedInputAndPresentationUntilStopAcknowledged",
+      "result": "Passed"
+    },
+    {
+      "name": "ResearchLivekitTrialFlowKeepsRobotAndControlMetadataAfterRelease",
+      "result": "Passed"
+    },
+    {
+      "name": "ResearchPanelSelectionLoadsCapabilitiesThroughArgus",
+      "result": "Passed"
+    },
+    {
+      "name": "ResearchUsesSharedPreviewAndMeasuredPresentationWithoutSimulatorOverwrite",
+      "result": "Passed"
+    },
+    {
+      "name": "ResetFailureDoesNotCreateSessionOrAdvanceTrial",
+      "result": "Passed"
+    },
+    {
+      "name": "ResumeKeepsExperimentTimePausedUntilAuthoritativeTracking",
+      "result": "Passed"
+    },
+    {
+      "name": "RosSummaryLoadsProfilesAndStartsWithCapabilityRevision",
+      "result": "Passed"
+    },
+    {
+      "name": "SharedConfigurationBlocksUnsupportedResearchTaskAssembly",
+      "result": "Passed"
+    },
+    {
+      "name": "SharedConfigurationLaunchPreservesPresenterArmLengthAndConfirmation",
+      "result": "Passed"
+    },
+    {
+      "name": "SharedExitButtonUsesResearchCleanupWithoutPreparingNextTrial",
+      "result": "Passed"
+    },
+    {
+      "name": "SharedPanelHonorsResearchReadinessAndTransitionGates",
+      "result": "Passed"
+    },
+    {
+      "name": "SharedPanelKeepsTrialInformationVisibleAndExpandsLogDownwards",
+      "result": "Passed"
+    },
+    {
+      "name": "SharedPauseButtonKeepsCurrentTrialAndSession",
+      "result": "Passed"
+    },
+    {
+      "name": "SharedResetFreezesTrialClockAndRestoresItOnlyAfterTracking",
+      "result": "Passed"
+    },
+    {
+      "name": "SharedRobotSettingsKeepResearchAudioDisabled",
+      "result": "Passed"
+    },
+    {
+      "name": "SharedStartButtonRegistersTrialBeforeSimulationAndControl",
+      "result": "Passed"
+    },
+    {
+      "name": "SimulationReaderDrainsWhileUnitySchedulerIsBlocked",
+      "result": "Passed"
+    },
+    {
+      "name": "StaleProtectionDoesNotSendClockRequests",
+      "result": "Passed"
+    },
+    {
+      "name": "StoppingSimulationStreamClearsBufferedFramesAndTerminalEvents",
+      "result": "Passed"
+    },
+    {
+      "name": "TrialFinishWaitsForXBeforeCapturingPositionResettingAndLaunching",
+      "result": "Passed"
+    },
+    {
+      "name": "TrialRecordsActualSceneAndTrackingTransformsOnce",
+      "result": "Passed"
+    },
+    {
+      "name": "UnknownStartupReturnsToConfigurationWithExplicitLaunchRecovery",
+      "result": "Passed"
+    },
+    {
+      "name": "XHintDisappearsOnConfirmationAndBExitsBetweenTrials",
+      "result": "Passed"
+    },
+    {
+      "name": "XrTimeoutReadyRequiresAStartWithoutRegisteringANewTrial",
+      "result": "Passed"
+    }
+  ]
+}

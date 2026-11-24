@@ -1,44 +1,134 @@
-scene_id: "insert_block_dm_control"
-scene_body_path: "scene.xml"
+scene_id: insert_block_dm_control
+scene_body_path: scene.xml
 time_limit_seconds: 120.0
-insert_object_id: "insert_block_object"
-insert_object_body: "insert_block_object"
-insert_object_size: [0.12, 0.04, 0.04]
-target_frame_body: "insert_block_target"
-insertion_axis: "x"
+insert_object_id: insert_block_object
+insert_object_body: insert_block_object
+insert_object_size:
+- 0.14
+- 0.035
+- 0.035
+receiver_body: receiver
+receiver_object_id: receiver
+require_bimanual_grasp: true
+target_frame_body: insert_block_target
+insertion_axis: x
 insertion_sign: 1
-lateral_axis: "y"
-vertical_axis: "z"
-lateral_tolerance_meters: 0.01
-vertical_tolerance_meters: 0.01
-required_insertion_depth_meters: 0.06
+lateral_axis: y
+vertical_axis: z
+required_insertion_depth_meters: 0.05
+maximum_insertion_depth_meters: 0.18
 required_stable_seconds: 0.3
-velocity_threshold: 0.02
-failure_zone:
-  center: [0.55, -0.35, 1.04]
-  size: [0.8, 0.25, 0.12]
+receiver_drop_failure:
+  ground_geom: ground
+  table_geom: insert_block_table_geom
+  object_geoms:
+  - insert_block_sleeve_wall_00
+  - insert_block_sleeve_wall_01
+  - insert_block_sleeve_wall_02
+  - insert_block_sleeve_wall_03
+  - insert_block_sleeve_wall_04
+  - insert_block_sleeve_wall_05
+  - insert_block_sleeve_wall_06
+  - insert_block_sleeve_wall_07
+  - insert_block_sleeve_wall_08
+  - insert_block_sleeve_wall_09
+  - insert_block_sleeve_wall_10
+  - insert_block_sleeve_wall_11
+  - insert_block_sleeve_wall_12
+  - insert_block_sleeve_wall_13
+  - insert_block_sleeve_wall_14
+  - insert_block_sleeve_wall_15
+  - insert_block_sleeve_wall_16
+  - insert_block_sleeve_wall_17
+  - insert_block_sleeve_wall_18
+  - insert_block_sleeve_wall_19
+  - insert_block_sleeve_wall_20
+  - insert_block_sleeve_wall_21
+  - insert_block_sleeve_wall_22
+  - insert_block_sleeve_wall_23
+  - insert_block_sleeve_wall_24
+  - insert_block_sleeve_wall_25
+  - insert_block_sleeve_wall_26
+  - insert_block_sleeve_wall_27
+  - insert_block_sleeve_wall_28
+  - insert_block_sleeve_wall_29
+  - insert_block_sleeve_wall_30
+  - insert_block_sleeve_wall_31
+  - insert_block_sleeve_back
+  clearance_meters: 0.05
+  required_seconds: 0.2
+drop_failure:
+  ground_geom: ground
+  table_geom: insert_block_table_geom
+  object_geoms:
+  - insert_block_object_geom
+  clearance_meters: 0.05
+  required_seconds: 0.2
 objects:
-  - object_id: "insert_block_object"
-    semantic_type: "task_object"
-    body_name: "insert_block_object"
-    initial_pose:
-      position: [0.38, 0.0, 1.045]
-      rotation: [0.0, 0.0, 0.0, 1.0]
-  - object_id: "table"
-    semantic_type: "table"
-    body_name: "table"
-    initial_pose:
-      position: [0.55, 0.0, 0.98]
-      rotation: [0.0, 0.0, 0.0, 1.0]
-  - object_id: "receiver"
-    semantic_type: "receiver"
-    body_name: "receiver"
-    initial_pose:
-      position: [0.64, 0.0, 1.16]
-      rotation: [0.0, 0.0, 0.0, 1.0]
-  - object_id: "insert_block_target"
-    semantic_type: "target_frame"
-    body_name: "insert_block_target"
-    initial_pose:
-      position: [0.56, 0.0, 1.16]
-      rotation: [0.0, 0.0, 0.0, 1.0]
+- object_id: insert_block_object
+  semantic_type: task_object
+  body_name: insert_block_object
+  initial_pose:
+    position:
+    - 0.48
+    - -0.16
+    - 1.0125
+    rotation:
+    - 0.0
+    - 0.0
+    - 0.7071067811865476
+    - 0.7071067811865476
+- object_id: table
+  semantic_type: table
+  body_name: table
+  initial_pose:
+    position:
+    - 0.55
+    - 0.0
+    - 0.95
+    rotation:
+    - 0.0
+    - 0.0
+    - 0.0
+    - 1.0
+- object_id: receiver
+  semantic_type: receiver
+  body_name: receiver
+  initial_pose:
+    position:
+    - 0.48
+    - 0.14
+    - 1.02765725360223
+    rotation:
+    - 0.0
+    - 0.0
+    - 0.7071067811865476
+    - 0.7071067811865476
+- object_id: insert_block_target
+  semantic_type: target_frame
+  body_name: insert_block_target
+  initial_pose:
+    position:
+    - 0.48
+    - 0.05000000000000002
+    - 1.02765725360223
+    rotation:
+    - 0.0
+    - 0.0
+    - 0.7071067811865476
+    - 0.7071067811865476
+insert_object_shape: cylinder
+insert_object_length: 0.14
+insert_object_radius: 0.0175
+bore_radius_meters: 0.0225
+fit_clearance_meters: 0.0
+insertion_depth_reference: tip
+receiver_grip_min_depth_meters: 0.1
+target_frame_offset:
+- -0.09
+- 0.0
+- 0.0
+bore_length_meters: 0.18
+fit_contact_tolerance_meters: 0.0005
+require_grasp_during_hold: false
+success_rule_version: round_insert_v2

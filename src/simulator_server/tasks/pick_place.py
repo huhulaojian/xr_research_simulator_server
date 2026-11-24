@@ -38,17 +38,28 @@ class PickPlaceTaskAdapter(TaskAdapter):
             return
         sim_time = _sim_time(physics)
         position, speed = self._primary_object_state(physics)
-        self._evaluate_at(sim_time, position, speed)
+        self._evaluate_at(
+            sim_time, position, speed, table_contact=self._has_table_contact(physics),
+            drop_heights=self._drop_detector.heights(physics),
+            object_ground_contact=self._drop_detector.ground_contact(physics),
+        )
 
     def _evaluate_at(
         self,
         sim_time: float,
         object_position: tuple[float, float, float],
         object_linear_speed: float,
+        *,
+        table_contact: bool,
+        drop_heights: tuple[float, float] | None = None,
+        object_ground_contact: bool = False,
     ) -> None:
-        if self.is_paused:
+        if self.is_paused or self.task_state != TASK_RUNNING:
             return
         sim_time = self.trial_time(sim_time)
+        dropped = self._drop_detector.update(
+            sim_time, drop_heights, ground_contact=object_ground_contact,
+        )
         elapsed = max(0.0, sim_time - self._started_sim_time)
         time_limit = float(self.task_config.get("time_limit_seconds", 60.0))
         remaining = max(0.0, time_limit - elapsed)
@@ -56,15 +67,18 @@ class PickPlaceTaskAdapter(TaskAdapter):
         object_size = _vector3(self.task_config.get("primary_object_size", [0.05, 0.05, 0.05]))
         object_footprint = projected_footprint(object_position, object_size, table_axes)
         goal_footprint = _configured_footprint(self.task_config["goal_zone"], table_axes)
-        failure_footprint = _configured_footprint(self.task_config["failure_zone"], table_axes)
 
         overlap = overlap_ratio(object_footprint, goal_footprint)
-        failure_overlap = overlap_ratio(object_footprint, failure_footprint)
-        required_overlap = float(self.task_config.get("required_overlap_ratio", 0.7))
+        required_overlap = float(self.task_config.get("required_overlap_ratio", 0.65))
         velocity_threshold = float(self.task_config.get("velocity_threshold", 0.02))
         required_stable = float(self.task_config.get("required_stable_seconds", 0.25))
 
-        stable_now = overlap >= required_overlap and object_linear_speed <= velocity_threshold
+        stable_now = (
+            not self._drop_detector.below_threshold
+            and table_contact
+            and overlap >= required_overlap
+            and object_linear_speed <= velocity_threshold
+        )
         if stable_now:
             if self._stable_started_sim_time is None:
                 self._stable_started_sim_time = sim_time
@@ -77,25 +91,43 @@ class PickPlaceTaskAdapter(TaskAdapter):
         )
 
         payload = dict(self.task_payload)
+        payload.update(self._drop_detector.metrics)
         payload.update(
             {
                 "elapsed_seconds": elapsed,
                 "time_limit_seconds": time_limit,
                 "remaining_seconds": remaining,
                 "overlap_ratio": overlap,
-                "failure_overlap_ratio": failure_overlap,
                 "stable_seconds": stable_seconds,
                 "object_linear_speed": object_linear_speed,
+                "table_contact": table_contact,
             }
         )
         self.task_payload = payload
 
         if elapsed >= time_limit:
             self._transition(TASK_TIMEOUT, "task_timeout", "pick_place_timeout")
-        elif failure_overlap > 0.0:
-            self._transition(TASK_FAILURE, "task_failure", "pick_place_drop_to_table")
-        elif stable_seconds >= required_stable:
+        elif dropped:
+            self._transition(TASK_FAILURE, "task_failure", "pick_place_object_dropped")
+        elif stable_now and stable_seconds >= required_stable:
             self._transition(TASK_SUCCESS, "task_success", "pick_place_success")
+
+    def _has_table_contact(self, physics) -> bool:
+        object_body = _body_id(physics, str(self.task_config["primary_object_body"]))
+        table_body = _body_id(physics, str(self.task_config.get("support_surface_body", "table")))
+        geom_bodies = physics.model.geom_bodyid
+        for contact in physics.data.contact[:physics.data.ncon]:
+            # A proximity/margin contact without touching or an active constraint
+            # must not allow a hovering object to satisfy placement.
+            if contact.dist > 0.0 or contact.efc_address < 0:
+                continue
+            first = int(geom_bodies[contact.geom1])
+            second = int(geom_bodies[contact.geom2])
+            if (first == object_body and second == table_body) or (
+                first == table_body and second == object_body
+            ):
+                return True
+        return False
 
     def _transition(self, state: str, event_type: str, reason: str) -> None:
         if self._terminal_emitted:

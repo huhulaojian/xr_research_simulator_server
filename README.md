@@ -161,6 +161,31 @@ Simulator-owned default robot asset:
 assets/robots/CASBOT02_7dof_with_Brainco/CASBOT02_ENCOS_7dof_shell_20251015.xml
 ```
 
+The C02 model's `brainco_finger` default owns the dynamics of all 22 finger
+joints: damping `4`, armature `0.001`, position gain `80`, and actuator torque
+limited to ±20 N·m. These are simulator tuning values, not measured motor
+specifications. Finger damping and armature no longer inherit the whole-body
+defaults (`60` and `0.1`). The ten fingertip marker bodies retain their imported
+mass; MuJoCo infers their center of mass and inertia from the mesh instead of
+using the erroneous imported 10 cm center offset and `0.163625` inertia.
+
+At the existing 5 ms timestep, direct 0.5/1.0 rad steps reach and remain within
+5% error in approximately 0.16/0.23 seconds in both directions with contacts
+disabled (previously over 2 seconds). This measures actuator response, excluding
+command transport and collision blocking. Directly connected links use MuJoCo's
+parent/child collision filtering. Explicit exclusions also cover each palm
+(`wrist_roll_link`) against its thumb proximal link: the intervening metacarpal
+otherwise allows adjoining housings to collide and obstruct opening. The existing
+wrist yaw/roll housing exclusions remain in place. Different fingers and external
+objects still collide; a fully closed simultaneous fist may encounter legitimate
+finger/finger contact.
+
+Regression tests in `tests/test_c02_finger_dynamics.py` verify 0.5 rad opening and
+closing within 250 ms with contacts enabled, unobstructed reopening after a fist,
+adjacent-link filtering across finger ranges, and palm/thumb contact with external
+boxes and planes. They also check finite states, force limits and solver warnings.
+Reload the task to rebuild an already loaded model after changing these values.
+
 Local robot configurations and upstream asset provenance:
 
 ```text
@@ -264,6 +289,21 @@ schedule instead of issuing an unbounded burst of catch-up steps. Real-time
 speed still depends on each physics cycle fitting within the configured
 period. Viewer mode uses the same configured physics timestep and keeps its
 own dm_control clock; it does not start the headless driver.
+
+The three task tables define a load-bearing contact profile in their scene XML:
+`solref="0.01 1"`, `solimp="0.999 0.999 0.001"`, `priority="1"`, and zero margin.
+The 10 ms response time is twice the default 5 ms physics step; the high,
+constant impedance limits compression under sustained pressure. Table priority
+prevents softer object/robot defaults from diluting this profile. It applies to
+contacts with the table, including direct hand/table contact.
+
+At 100 N downward load, measured maximum table penetration changed from
+10.05 to 0.050 mm for pick/place, 2.52 to 0.013 mm for push-T, and 8.38 to
+0.042 mm for insertion. Upward recovery speed after releasing that load is below
+0.003 m/s. `tests/test_table_contact.py` checks both robot assemblies with 20,
+100 and 200 N loads, a position-driven press and retraction, and 1/5 cm drops.
+These are controlled load/placement tests; faster impacts still have timestep-
+dependent transient penetration. Reload a task to apply edited scene parameters.
 
 `SimulationEngine` is the only owner of the fixed-rate loop. ROS2 callbacks update `CommandBuffer` state only. MuJoCo stepping is requested by the engine through the runtime. `StartTrial` and `StopTrial` manage trial attribution and task lifecycle/clock; they do not start or stop the physics loop or change ROS mode.
 
@@ -424,3 +464,7 @@ terminal first.
 This is an early implementation with the gRPC service surface, generated protocol code, `SimulationEngine` fixed-loop ownership, `CommandBuffer`, dm_control `TaskAdapter` subclasses, robot config validation, robot assets selected by `robot_type`, a `dm_control` runtime path, simulator-owned robot assets with position actuators, ROS2 bridge basics, viewer scene reload on `LoadTask`, and first-pass `pick_place`, `push_t`, and `insert_block` task scenes/adapters. HTC already consumes task metrics and task events and displays the server countdown. Current HTC Research requires the simulator; local task-objective components are not an enabled fallback. HTC now closes each Teleop session before simulator load/reset. ROS simulation-state recording is implemented and has passed PC three-service validation. Contact extraction and task geometry tuning remain follow-up work; HTC validation of the newly added recording streams remains pending.
 
 See [Current Research Experiment Flow](docs/EXPERIMENT_FLOW.md) for implemented orchestration and pending real-service validation.
+
+## HTC 练习上下文（2026-11-21）
+
+Research `TrialContext` 新增 `purpose`、`calibration_id`、`practice_stage`，经 ResetTrial 原样传入任务与运行时上下文。练习教学/队列由 HTC 持有；仿真沿用相同任务、时限、物理复位与终态，不增加眼动校准任务，也不在眼动参考采集阶段启动 Trial。该协议更新不涉及遥操服务端或 ARGUS。

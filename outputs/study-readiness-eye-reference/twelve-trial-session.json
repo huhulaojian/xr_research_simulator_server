@@ -1,0 +1,137 @@
+{
+    "evidence": "Unity Research host orchestration with fake remote services and synthetic task outcomes; no headset or physical control",
+    "trials": [
+        {
+            "index": 0,
+            "task": "insert_block",
+            "condition": "side_by_side",
+            "trial": "f29c62befccb4d6aa426c174194a96e7",
+            "subject": "O_20s_E0_R_V0_2611202147",
+            "experimentSession": "O_20s_E0_R_V0_2611202147_S001",
+            "teleopSession": "teleop-session-1",
+            "result": "completed",
+            "note": "synthetic_task_success"
+        },
+        {
+            "index": 1,
+            "task": "pick_place",
+            "condition": "overlap",
+            "trial": "59a019fe770146b6b7f0bc7322ea1251",
+            "subject": "O_20s_E0_R_V0_2611202147",
+            "experimentSession": "O_20s_E0_R_V0_2611202147_S001",
+            "teleopSession": "teleop-session-2",
+            "result": "failed",
+            "note": "synthetic_object_dropped"
+        },
+        {
+            "index": 2,
+            "task": "push_t",
+            "condition": "overlap",
+            "trial": "f3a20c0a787e45d39a527a7e735b7c82",
+            "subject": "O_20s_E0_R_V0_2611202147",
+            "experimentSession": "O_20s_E0_R_V0_2611202147_S001",
+            "teleopSession": "teleop-session-3",
+            "result": "failed",
+            "note": "synthetic_task_timeout"
+        },
+        {
+            "index": 3,
+            "task": "push_t",
+            "condition": "face_to_face",
+            "trial": "2536f7575df84fe8bee3a38a1de063ec",
+            "subject": "O_20s_E0_R_V0_2611202147",
+            "experimentSession": "O_20s_E0_R_V0_2611202147_S001",
+            "teleopSession": "teleop-session-4",
+            "result": "completed",
+            "note": "synthetic_task_success"
+        },
+        {
+            "index": 4,
+            "task": "push_t",
+            "condition": "side_by_side",
+            "trial": "2711c9ca484945bfa479abe783b7e561",
+            "subject": "O_20s_E0_R_V0_2611202147",
+            "experimentSession": "O_20s_E0_R_V0_2611202147_S001",
+            "teleopSession": "teleop-session-5",
+            "result": "failed",
+            "note": "synthetic_object_dropped"
+        },
+        {
+            "index": 5,
+            "task": "push_t",
+            "condition": "side_facing",
+            "trial": "385d151f92fd481caf5892c7fd29a214",
+            "subject": "O_20s_E0_R_V0_2611202147",
+            "experimentSession": "O_20s_E0_R_V0_2611202147_S001",
+            "teleopSession": "teleop-session-6",
+            "result": "failed",
+            "note": "synthetic_task_timeout"
+        },
+        {
+            "index": 6,
+            "task": "insert_block",
+            "condition": "face_to_face",
+            "trial": "9b17042147ec44bfaaa099d23aa88ec6",
+            "subject": "O_20s_E0_R_V0_2611202147",
+            "experimentSession": "O_20s_E0_R_V0_2611202147_S001",
+            "teleopSession": "teleop-session-7",
+            "result": "completed",
+            "note": "synthetic_task_success"
+        },
+        {
+            "index": 7,
+            "task": "pick_place",
+            "condition": "face_to_face",
+            "trial": "2d265643b93245179cc6ba2ba6f33760",
+            "subject": "O_20s_E0_R_V0_2611202147",
+            "experimentSession": "O_20s_E0_R_V0_2611202147_S001",
+            "teleopSession": "teleop-session-8",
+            "result": "failed",
+            "note": "synthetic_object_dropped"
+        },
+        {
+            "index": 8,
+            "task": "insert_block",
+            "condition": "side_facing",
+            "trial": "50b32375f8bc41b8912b35e9e10954a4",
+            "subject": "O_20s_E0_R_V0_2611202147",
+            "experimentSession": "O_20s_E0_R_V0_2611202147_S001",
+            "teleopSession": "teleop-session-9",
+            "result": "failed",
+            "note": "synthetic_task_timeout"
+        },
+        {
+            "index": 9,
+            "task": "pick_place",
+            "condition": "side_facing",
+            "trial": "90949bf4177345109b75aa097218e885",
+            "subject": "O_20s_E0_R_V0_2611202147",
+            "experimentSession": "O_20s_E0_R_V0_2611202147_S001",
+            "teleopSession": "teleop-session-10",
+            "result": "completed",
+            "note": "synthetic_task_success"
+        },
+        {
+            "index": 10,
+            "task": "insert_block",
+            "condition": "overlap",
+            "trial": "e9b93a430f27441cad8b530496bf6aeb",
+            "subject": "O_20s_E0_R_V0_2611202147",
+            "experimentSession": "O_20s_E0_R_V0_2611202147_S001",
+            "teleopSession": "teleop-session-11",
+            "result": "failed",
+            "note": "synthetic_object_dropped"
+        },
+        {
+            "index": 11,
+            "task": "pick_place",
+            "condition": "side_by_side",
+            "trial": "ac5779c2e5954093830163040c96506c",
+            "subject": "O_20s_E0_R_V0_2611202147",
+            "experimentSession": "O_20s_E0_R_V0_2611202147_S001",
+            "teleopSession": "teleop-session-12",
+            "result": "failed",
+            "note": "synthetic_task_timeout"
+        }
+    ]
+}

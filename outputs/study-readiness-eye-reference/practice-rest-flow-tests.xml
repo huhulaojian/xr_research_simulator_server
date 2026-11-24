@@ -1,0 +1,844 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="78" result="Passed" total="78" passed="78" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-21 11:55:04Z" end-time="2026-11-21 11:55:08Z" duration="4.3046363">
+  <test-suite type="TestSuite" id="1000" name="ARGUS" fullname="ARGUS" runstate="Runnable" testcasecount="1359" result="Passed" start-time="2026-11-21 11:55:04Z" end-time="2026-11-21 11:55:08Z" duration="4.304636" total="78" passed="78" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="2649" name="HTC.Research.Tests.EditMode.dll" fullname="/Users/wangyaoting/Projects/XRTELEOPHTC/Library/ScriptAssemblies/HTC.Research.Tests.EditMode.dll" runstate="Runnable" testcasecount="106" result="Passed" start-time="2026-11-21 11:55:04Z" end-time="2026-11-21 11:55:08Z" duration="4.295226" total="78" passed="78" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="13647" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestFixture" id="2559" name="ResearchTeleopSessionTests" fullname="ResearchTeleopSessionTests" classname="ResearchTeleopSessionTests" runstate="Runnable" testcasecount="78" result="Passed" start-time="2026-11-21 11:55:04Z" end-time="2026-11-21 11:55:08Z" duration="4.294033" total="78" passed="78" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="2627" name="ADoesNotAbortRunningTrialAndXIsIgnoredDuringTrial" fullname="ResearchTeleopSessionTests.ADoesNotAbortRunningTrialAndXIsIgnoredDuringTrial" methodname="ADoesNotAbortRunningTrialAndXIsIgnoredDuringTrial" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1656663343" result="Passed" start-time="2026-11-21 11:55:04Z" end-time="2026-11-21 11:55:04Z" duration="0.275385" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+]]></output>
+        </test-case>
+        <test-case id="2629" name="ARegistersThenStartsSimulationThenControl" fullname="ResearchTeleopSessionTests.ARegistersThenStartsSimulationThenControl" methodname="ARegistersThenStartsSimulationThenControl" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="897721511" result="Passed" start-time="2026-11-21 11:55:04Z" end-time="2026-11-21 11:55:04Z" duration="0.048248" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+[ResearchTelemetryClient]  :: RegisterTrialContext: trial-1
+ResearchSimulationClient StartStateStream: trial-1, rate=60.0Hz
+]]></output>
+        </test-case>
+        <test-case id="2628" name="ARoutesTrackingToPauseAndPausedToResume" fullname="ResearchTeleopSessionTests.ARoutesTrackingToPauseAndPausedToResume" methodname="ARoutesTrackingToPauseAndPausedToResume" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1559453908" result="Passed" start-time="2026-11-21 11:55:04Z" end-time="2026-11-21 11:55:04Z" duration="0.044102" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+[ResearchControl] Requested Pause: state=ControlActive, trial=trial-1
+[ResearchControl] Requested Resume: state=Paused, trial=trial-1
+]]></output>
+        </test-case>
+        <test-case id="2633" name="BCanCancelUnacknowledgedRegistrationAndFinalizeIt" fullname="ResearchTeleopSessionTests.BCanCancelUnacknowledgedRegistrationAndFinalizeIt" methodname="BCanCancelUnacknowledgedRegistrationAndFinalizeIt" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1982678985" result="Passed" start-time="2026-11-21 11:55:04Z" end-time="2026-11-21 11:55:04Z" duration="0.053825" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+ResearchTelemetryClient.RegisterTrialContext failed: The operation was canceled.
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 0.9 ms
+[ResearchTelemetryClient]  :: EndTrial: trial-1, result=aborted
+]]></output>
+        </test-case>
+        <test-case id="2630" name="BDuringRegistrationFinalizesWithoutStartingSimulationOrControl" fullname="ResearchTeleopSessionTests.BDuringRegistrationFinalizesWithoutStartingSimulationOrControl" methodname="BDuringRegistrationFinalizesWithoutStartingSimulationOrControl" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="745510082" result="Passed" start-time="2026-11-21 11:55:04Z" end-time="2026-11-21 11:55:04Z" duration="0.096413" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+[ResearchTelemetryClient]  :: RegisterTrialContext: trial-1
+[ResearchTelemetryClient]  :: Eye stream drain: 0.2 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 25.4 ms
+[ResearchTelemetryClient]  :: EndTrial: trial-1, result=aborted
+]]></output>
+        </test-case>
+        <test-case id="2632" name="BDuringSimulationResetWaitsForReplyAndDoesNotLaunch" fullname="ResearchTeleopSessionTests.BDuringSimulationResetWaitsForReplyAndDoesNotLaunch" methodname="BDuringSimulationResetWaitsForReplyAndDoesNotLaunch" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="2134334985" result="Passed" start-time="2026-11-21 11:55:04Z" end-time="2026-11-21 11:55:04Z" duration="0.037765" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[Destroy may not be called from edit mode! Use DestroyImmediate instead.
+Destroying an object in edit mode destroys it permanently.
+]]></output>
+        </test-case>
+        <test-case id="2592" name="BetweenTrialProgressFitsWithoutTruncatingTheCompletedLabel" fullname="ResearchTeleopSessionTests.BetweenTrialProgressFitsWithoutTruncatingTheCompletedLabel" methodname="BetweenTrialProgressFitsWithoutTruncatingTheCompletedLabel" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1618594192" result="Passed" start-time="2026-11-21 11:55:04Z" end-time="2026-11-21 11:55:04Z" duration="0.033623" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="2610" name="BReturnsToConfigurationAndLaunchesAgainWithoutReconnecting" fullname="ResearchTeleopSessionTests.BReturnsToConfigurationAndLaunchesAgainWithoutReconnecting" methodname="BReturnsToConfigurationAndLaunchesAgainWithoutReconnecting" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1400214103" result="Passed" start-time="2026-11-21 11:55:04Z" end-time="2026-11-21 11:55:04Z" duration="0.116905" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Relative/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.62, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Relative/Arms
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 49.4 ms
+[ResearchTelemetryClient]  :: EndTrial: trial-1, result=aborted
+[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Relative/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.62, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-2, control=Cartesian/Relative/Arms
+]]></output>
+        </test-case>
+        <test-case id="2570" name="CapabilityFailureDoesNotCreateLaunchableDefaults" fullname="ResearchTeleopSessionTests.CapabilityFailureDoesNotCreateLaunchableDefaults" methodname="CapabilityFailureDoesNotCreateLaunchableDefaults" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="112564431" result="Passed" start-time="2026-11-21 11:55:04Z" end-time="2026-11-21 11:55:04Z" duration="0.006668" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="2637" name="ClockPauseFailureBlocksControlTransitionAndAllowsExit" fullname="ResearchTeleopSessionTests.ClockPauseFailureBlocksControlTransitionAndAllowsExit" methodname="ClockPauseFailureBlocksControlTransitionAndAllowsExit" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="695006062" result="Passed" start-time="2026-11-21 11:55:04Z" end-time="2026-11-21 11:55:04Z" duration="0.085832" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+ResearchSimulationClient.SetTrialPausedAsync rejected: 
+Could not pause experiment time. Press B to clean up.
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 47.5 ms
+[ResearchTelemetryClient]  :: EndTrial: trial-1, result=aborted
+]]></output>
+        </test-case>
+        <test-case id="2582" name="CloudLoginRequiredPreservesSourceAndDoesNotConnectOrLaunch" fullname="ResearchTeleopSessionTests.CloudLoginRequiredPreservesSourceAndDoesNotConnectOrLaunch" methodname="CloudLoginRequiredPreservesSourceAndDoesNotConnectOrLaunch" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1581216192" result="Passed" start-time="2026-11-21 11:55:04Z" end-time="2026-11-21 11:55:05Z" duration="0.057545" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[Sign in
+]]></output>
+        </test-case>
+        <test-case id="2597" name="CompleteBindingsDisambiguateServerRows" fullname="ResearchTeleopSessionTests.CompleteBindingsDisambiguateServerRows" methodname="CompleteBindingsDisambiguateServerRows" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="22817815" result="Passed" start-time="2026-11-21 11:55:05Z" end-time="2026-11-21 11:55:05Z" duration="0.001499" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="2562" name="ControllerAEventPausesThenResumesTheSameTrial" fullname="ResearchTeleopSessionTests.ControllerAEventPausesThenResumesTheSameTrial" methodname="ControllerAEventPausesThenResumesTheSameTrial" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="648367185" result="Passed" start-time="2026-11-21 11:55:05Z" end-time="2026-11-21 11:55:05Z" duration="0.053322" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+[ResearchControl] shared action=Pause, state=ControlActive, trial=trial-1
+[ResearchControl] Requested Pause: state=ControlActive, trial=trial-1
+[ResearchControl] shared action=Resume, state=Paused, trial=trial-1
+[ResearchControl] Requested Resume: state=Paused, trial=trial-1
+]]></output>
+        </test-case>
+        <test-case id="2591" name="CountdownStaysBelowLogAndLeftAlignedWhenLogExpands" fullname="ResearchTeleopSessionTests.CountdownStaysBelowLogAndLeftAlignedWhenLogExpands" methodname="CountdownStaysBelowLogAndLeftAlignedWhenLogExpands" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="458155689" result="Passed" start-time="2026-11-21 11:55:05Z" end-time="2026-11-21 11:55:05Z" duration="0.020151" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="2578" name="DifferentPhysicalRobotBetweenLivekitTrialsRequiresConfirmation" fullname="ResearchTeleopSessionTests.DifferentPhysicalRobotBetweenLivekitTrialsRequiresConfirmation" methodname="DifferentPhysicalRobotBetweenLivekitTrialsRequiresConfirmation" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1962337531" result="Passed" start-time="2026-11-21 11:55:05Z" end-time="2026-11-21 11:55:05Z" duration="0.075326" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=44, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Relative/Arms, bindings=Arm=xr_controller,Head=xr_headset, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Relative/Arms
+]]></output>
+        </test-case>
+        <test-case id="2623" name="DisconnectButtonClosesAllConnectionsAfterTrialCleanup" fullname="ResearchTeleopSessionTests.DisconnectButtonClosesAllConnectionsAfterTrialCleanup" methodname="DisconnectButtonClosesAllConnectionsAfterTrialCleanup" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="635459234" result="Passed" start-time="2026-11-21 11:55:05Z" end-time="2026-11-21 11:55:05Z" duration="0.113311" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 49.7 ms
+[ResearchTelemetryClient]  :: EndTrial: trial-1, result=aborted
+]]></output>
+        </test-case>
+        <test-case id="2624" name="DisconnectFailureKeepsConnectionsAndRecordingUntilRetrySucceeds" fullname="ResearchTeleopSessionTests.DisconnectFailureKeepsConnectionsAndRecordingUntilRetrySucceeds" methodname="DisconnectFailureKeepsConnectionsAndRecordingUntilRetrySucceeds" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="912887814" result="Passed" start-time="2026-11-21 11:55:05Z" end-time="2026-11-21 11:55:05Z" duration="0.191797" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 49.7 ms
+ResearchTelemetryClient.EndTrial rejected: 
+Trial cleanup failed. Press B to retry; research context has been kept.
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 49.7 ms
+[ResearchTelemetryClient]  :: EndTrial: trial-1, result=aborted
+]]></output>
+        </test-case>
+        <test-case id="2618" name="EachTrialEndsAndCreatesItsOwnSessionWithoutStopControl" fullname="ResearchTeleopSessionTests.EachTrialEndsAndCreatesItsOwnSessionWithoutStopControl" methodname="EachTrialEndsAndCreatesItsOwnSessionWithoutStopControl" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="463645532" result="Passed" start-time="2026-11-21 11:55:05Z" end-time="2026-11-21 11:55:05Z" duration="0.044905" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-2, control=Cartesian/Absolute/Arms
+]]></output>
+        </test-case>
+        <test-case id="2572" name="EndDuringCapabilityQueryDrainsAndRejectsLateReply" fullname="ResearchTeleopSessionTests.EndDuringCapabilityQueryDrainsAndRejectsLateReply" methodname="EndDuringCapabilityQueryDrainsAndRejectsLateReply" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1118245856" result="Passed" start-time="2026-11-21 11:55:05Z" end-time="2026-11-21 11:55:05Z" duration="0.099840" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="2602" name="EndDuringPendingLaunchWaitsAndEndsTheReturnedRemoteSession" fullname="ResearchTeleopSessionTests.EndDuringPendingLaunchWaitsAndEndsTheReturnedRemoteSession" methodname="EndDuringPendingLaunchWaitsAndEndsTheReturnedRemoteSession" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="331049080" result="Passed" start-time="2026-11-21 11:55:05Z" end-time="2026-11-21 11:55:05Z" duration="0.050183" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+]]></output>
+        </test-case>
+        <test-case id="2594" name="ExitClearsOldErrorsOnlyAfterCleanupSucceeds" fullname="ResearchTeleopSessionTests.ExitClearsOldErrorsOnlyAfterCleanupSucceeds" methodname="ExitClearsOldErrorsOnlyAfterCleanupSucceeds" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="891718147" result="Passed" start-time="2026-11-21 11:55:05Z" end-time="2026-11-21 11:55:05Z" duration="0.155543" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 49.6 ms
+ResearchTelemetryClient.EndTrial rejected: 
+Trial cleanup failed. Press B to retry cleanup; the next trial is blocked.
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 41.5 ms
+[ResearchTelemetryClient]  :: EndTrial: trial-1, result=completed
+]]></output>
+        </test-case>
+        <test-case id="2625" name="ExitDuringLaunchCleansReturnedSessionWithoutStartingTrial" fullname="ResearchTeleopSessionTests.ExitDuringLaunchCleansReturnedSessionWithoutStartingTrial" methodname="ExitDuringLaunchCleansReturnedSessionWithoutStartingTrial" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1108204520" result="Passed" start-time="2026-11-21 11:55:05Z" end-time="2026-11-21 11:55:05Z" duration="0.098825" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+Destroy may not be called from edit mode! Use DestroyImmediate instead.
+Destroying an object in edit mode destroys it permanently.
+]]></output>
+        </test-case>
+        <test-case id="2622" name="ExitDuringTrialFinishNeverPreparesNextTrial" fullname="ResearchTeleopSessionTests.ExitDuringTrialFinishNeverPreparesNextTrial" methodname="ExitDuringTrialFinishNeverPreparesNextTrial" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="218003965" result="Passed" start-time="2026-11-21 11:55:05Z" end-time="2026-11-21 11:55:06Z" duration="0.149005" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 49.6 ms
+[ResearchTelemetryClient]  :: EndTrial: trial-1, result=completed
+]]></output>
+        </test-case>
+        <test-case id="2621" name="FailedRecordingFinalizationBlocksNextTrialAndRetriesOriginalOutcome" fullname="ResearchTeleopSessionTests.FailedRecordingFinalizationBlocksNextTrialAndRetriesOriginalOutcome" methodname="FailedRecordingFinalizationBlocksNextTrialAndRetriesOriginalOutcome" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1804626022" result="Passed" start-time="2026-11-21 11:55:06Z" end-time="2026-11-21 11:55:06Z" duration="0.207062" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 49.7 ms
+ResearchTelemetryClient.EndTrial rejected: 
+Trial cleanup failed. Press B to retry cleanup; the next trial is blocked.
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 49.6 ms
+[ResearchTelemetryClient]  :: EndTrial: trial-1, result=completed
+[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-2, control=Cartesian/Absolute/Arms
+]]></output>
+        </test-case>
+        <test-case id="2620" name="FailedStopBlocksResetAndKeepsTrialForRecovery" fullname="ResearchTeleopSessionTests.FailedStopBlocksResetAndKeepsTrialForRecovery" methodname="FailedStopBlocksResetAndKeepsTrialForRecovery" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1398038436" result="Passed" start-time="2026-11-21 11:55:06Z" end-time="2026-11-21 11:55:06Z" duration="0.093815" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+stop rejected Server recovery required.
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 49.4 ms
+[ResearchTelemetryClient]  :: EndTrial: trial-1, result=completed
+]]></output>
+        </test-case>
+        <test-case id="2596" name="FullCapabilityAndFreshInputAreRequiredBeforeLaunch" fullname="ResearchTeleopSessionTests.FullCapabilityAndFreshInputAreRequiredBeforeLaunch" methodname="FullCapabilityAndFreshInputAreRequiredBeforeLaunch" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1983648184" result="Passed" start-time="2026-11-21 11:55:06Z" end-time="2026-11-21 11:55:06Z" duration="0.001619" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="2613" name="GazeRaycastUsesTrackingToWorldTransform" fullname="ResearchTeleopSessionTests.GazeRaycastUsesTrackingToWorldTransform" methodname="GazeRaycastUsesTrackingToWorldTransform" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="2130454824" result="Passed" start-time="2026-11-21 11:55:06Z" end-time="2026-11-21 11:55:06Z" duration="0.002501" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="2599" name="GenericStopControlPreservesSessionUntilExplicitEnd" fullname="ResearchTeleopSessionTests.GenericStopControlPreservesSessionUntilExplicitEnd" methodname="GenericStopControlPreservesSessionUntilExplicitEnd" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="486929337" result="Passed" start-time="2026-11-21 11:55:06Z" end-time="2026-11-21 11:55:06Z" duration="0.006041" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+]]></output>
+        </test-case>
+        <test-case id="2560" name="HeldResetSurvivesPendingTrialClockPauseButReleaseStillCancels" fullname="ResearchTeleopSessionTests.HeldResetSurvivesPendingTrialClockPauseButReleaseStillCancels" methodname="HeldResetSurvivesPendingTrialClockPauseButReleaseStillCancels" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="2077399450" result="Passed" start-time="2026-11-21 11:55:06Z" end-time="2026-11-21 11:55:06Z" duration="0.023242" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+[ResearchControl] Observed server stop: state=Resetting, reason=
+]]></output>
+        </test-case>
+        <test-case id="2626" name="LastTrialFinishesWithoutAnotherLaunch" fullname="ResearchTeleopSessionTests.LastTrialFinishesWithoutAnotherLaunch" methodname="LastTrialFinishesWithoutAnotherLaunch" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="680951727" result="Passed" start-time="2026-11-21 11:55:06Z" end-time="2026-11-21 11:55:06Z" duration="0.074679" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 49.7 ms
+[ResearchTelemetryClient]  :: EndTrial: trial-1, result=completed
+]]></output>
+        </test-case>
+        <test-case id="2569" name="LateCapabilityReplyCannotReplaceAnotherSelection" fullname="ResearchTeleopSessionTests.LateCapabilityReplyCannotReplaceAnotherSelection" methodname="LateCapabilityReplyCannotReplaceAnotherSelection" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="937184570" result="Passed" start-time="2026-11-21 11:55:06Z" end-time="2026-11-21 11:55:06Z" duration="0.044929" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="2573" name="LivekitPreparationUsesAccessIdentityAndEndsWithoutLaunch" fullname="ResearchTeleopSessionTests.LivekitPreparationUsesAccessIdentityAndEndsWithoutLaunch" methodname="LivekitPreparationUsesAccessIdentityAndEndsWithoutLaunch" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="357624462" result="Passed" start-time="2026-11-21 11:55:06Z" end-time="2026-11-21 11:55:06Z" duration="0.100091" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="2616" name="LostConnectionReturnsToConfigurationAndFinalizesResearchWithoutAnotherLaunch" fullname="ResearchTeleopSessionTests.LostConnectionReturnsToConfigurationAndFinalizesResearchWithoutAnotherLaunch" methodname="LostConnectionReturnsToConfigurationAndFinalizesResearchWithoutAnotherLaunch" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="430719693" result="Passed" start-time="2026-11-21 11:55:06Z" end-time="2026-11-21 11:55:06Z" duration="0.054869" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 29.7 ms
+[ResearchTelemetryClient]  :: EndTrial: trial-1, result=aborted
+Server connection lost. Returned to configuration; press B to recover remote cleanup before reconnecting.
+]]></output>
+        </test-case>
+        <test-case id="2579" name="LostLivekitAccessBlocksFurtherControlBeforeCleanup" fullname="ResearchTeleopSessionTests.LostLivekitAccessBlocksFurtherControlBeforeCleanup" methodname="LostLivekitAccessBlocksFurtherControlBeforeCleanup" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="533691922" result="Passed" start-time="2026-11-21 11:55:06Z" end-time="2026-11-21 11:55:06Z" duration="0.005288" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=44, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Relative/Arms, bindings=Arm=xr_controller,Head=xr_headset, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Relative/Arms
+]]></output>
+        </test-case>
+        <test-case id="2576" name="LostStartupReplyRequiresExplicitRecoveryWithTheSameRequest" fullname="ResearchTeleopSessionTests.LostStartupReplyRequiresExplicitRecoveryWithTheSameRequest" methodname="LostStartupReplyRequiresExplicitRecoveryWithTheSameRequest" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1181277812" result="Passed" start-time="2026-11-21 11:55:06Z" end-time="2026-11-21 11:55:06Z" duration="0.006899" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=44, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Relative/Arms, bindings=Arm=xr_controller,Head=xr_headset, armLength=0.55, audio=False
+]]></output>
+        </test-case>
+        <test-case id="2598" name="MismatchedTaskEndEffectorNeverSendsStart" fullname="ResearchTeleopSessionTests.MismatchedTaskEndEffectorNeverSendsStart" methodname="MismatchedTaskEndEffectorNeverSendsStart" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="77187022" result="Passed" start-time="2026-11-21 11:55:06Z" end-time="2026-11-21 11:55:06Z" duration="0.001724" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="2617" name="MissingSimulationObjectIsCachedUntilExplicitBindingRefresh" fullname="ResearchTeleopSessionTests.MissingSimulationObjectIsCachedUntilExplicitBindingRefresh" methodname="MissingSimulationObjectIsCachedUntilExplicitBindingRefresh" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1591804868" result="Passed" start-time="2026-11-21 11:55:06Z" end-time="2026-11-21 11:55:06Z" duration="0.014399" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="2577" name="NewActualRevisionBetweenLivekitTrialsRequiresConfirmation" fullname="ResearchTeleopSessionTests.NewActualRevisionBetweenLivekitTrialsRequiresConfirmation" methodname="NewActualRevisionBetweenLivekitTrialsRequiresConfirmation" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1678642990" result="Passed" start-time="2026-11-21 11:55:06Z" end-time="2026-11-21 11:55:06Z" duration="0.066038" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=44, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Relative/Arms, bindings=Arm=xr_controller,Head=xr_headset, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Relative/Arms
+]]></output>
+        </test-case>
+        <test-case id="2575" name="NextLivekitTrialReconnectsAndRetainsConfirmedControl" fullname="ResearchTeleopSessionTests.NextLivekitTrialReconnectsAndRetainsConfirmedControl" methodname="NextLivekitTrialReconnectsAndRetainsConfirmedControl" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1421932945" result="Passed" start-time="2026-11-21 11:55:06Z" end-time="2026-11-21 11:55:06Z" duration="0.050234" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=44, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Relative/Arms, bindings=Arm=xr_controller,Head=xr_headset, armLength=0.62, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Relative/Arms
+[ResearchTeleop] StartTeleop request: robot=research-robot, revision=44, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Relative/Arms, bindings=Arm=xr_controller,Head=xr_headset, armLength=0.62, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-2, control=Cartesian/Relative/Arms
+]]></output>
+        </test-case>
+        <test-case id="2593" name="NextTrialHintStaysAtVisualCenterIndependentOfPanelAndLog" fullname="ResearchTeleopSessionTests.NextTrialHintStaysAtVisualCenterIndependentOfPanelAndLog" methodname="NextTrialHintStaysAtVisualCenterIndependentOfPanelAndLog" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="872467734" result="Passed" start-time="2026-11-21 11:55:06Z" end-time="2026-11-21 11:55:06Z" duration="0.017041" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="2611" name="NextTrialKeepsRelativeConfigurationAndCreatesNewSession" fullname="ResearchTeleopSessionTests.NextTrialKeepsRelativeConfigurationAndCreatesNewSession" methodname="NextTrialKeepsRelativeConfigurationAndCreatesNewSession" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="24985327" result="Passed" start-time="2026-11-21 11:55:06Z" end-time="2026-11-21 11:55:06Z" duration="0.093573" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Relative/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.62, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Relative/Arms
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 49.6 ms
+[ResearchTelemetryClient]  :: EndTrial: trial-1, result=completed
+[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Relative/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.62, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-2, control=Cartesian/Relative/Arms
+]]></output>
+        </test-case>
+        <test-case id="2565" name="ObservedProtectionFreezesClockOnceAndDoesNotAutoResume" fullname="ResearchTeleopSessionTests.ObservedProtectionFreezesClockOnceAndDoesNotAutoResume" methodname="ObservedProtectionFreezesClockOnceAndDoesNotAutoResume" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="760827519" result="Passed" start-time="2026-11-21 11:55:06Z" end-time="2026-11-21 11:55:07Z" duration="0.029361" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+[ResearchControl] Observed server stop: state=Paused, reason=critical tracking error: elbow
+]]></output>
+        </test-case>
+        <test-case id="2604" name="OldConnectionCatalogCannotReplaceCurrentSelection" fullname="ResearchTeleopSessionTests.OldConnectionCatalogCannotReplaceCurrentSelection" methodname="OldConnectionCatalogCannotReplaceCurrentSelection" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="184863374" result="Passed" start-time="2026-11-21 11:55:07Z" end-time="2026-11-21 11:55:07Z" duration="0.001123" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-suite type="ParameterizedMethod" id="2586" name="OutcomeHintSurvivesReturningToConfigurationAndCanBeDismissed" fullname="ResearchTeleopSessionTests.OutcomeHintSurvivesReturningToConfigurationAndCanBeDismissed" classname="ResearchTeleopSessionTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-11-21 11:55:07Z" end-time="2026-11-21 11:55:07Z" duration="0.051360" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-case id="2583" name="OutcomeHintSurvivesReturningToConfigurationAndCanBeDismissed(&quot;completed&quot;,&quot;Trial succeeded&quot;)" fullname="ResearchTeleopSessionTests.OutcomeHintSurvivesReturningToConfigurationAndCanBeDismissed(&quot;completed&quot;,&quot;Trial succeeded&quot;)" methodname="OutcomeHintSurvivesReturningToConfigurationAndCanBeDismissed" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="220482232" result="Passed" start-time="2026-11-21 11:55:07Z" end-time="2026-11-21 11:55:07Z" duration="0.014737" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+          <test-case id="2584" name="OutcomeHintSurvivesReturningToConfigurationAndCanBeDismissed(&quot;failed&quot;,&quot;Trial failed&quot;)" fullname="ResearchTeleopSessionTests.OutcomeHintSurvivesReturningToConfigurationAndCanBeDismissed(&quot;failed&quot;,&quot;Trial failed&quot;)" methodname="OutcomeHintSurvivesReturningToConfigurationAndCanBeDismissed" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="918167376" result="Passed" start-time="2026-11-21 11:55:07Z" end-time="2026-11-21 11:55:07Z" duration="0.015023" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+          <test-case id="2585" name="OutcomeHintSurvivesReturningToConfigurationAndCanBeDismissed(&quot;aborted&quot;,&quot;Trial aborted&quot;)" fullname="ResearchTeleopSessionTests.OutcomeHintSurvivesReturningToConfigurationAndCanBeDismissed(&quot;aborted&quot;,&quot;Trial aborted&quot;)" methodname="OutcomeHintSurvivesReturningToConfigurationAndCanBeDismissed" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="655985651" result="Passed" start-time="2026-11-21 11:55:07Z" end-time="2026-11-21 11:55:07Z" duration="0.020638" asserts="0">
+            <properties>
+              <property name="retryIteration" value="0" />
+              <property name="repeatIteration" value="0" />
+            </properties>
+          </test-case>
+        </test-suite>
+        <test-case id="2574" name="PendingRobotCleanupBlocksCompletionUntilExplicitRetry" fullname="ResearchTeleopSessionTests.PendingRobotCleanupBlocksCompletionUntilExplicitRetry" methodname="PendingRobotCleanupBlocksCompletionUntilExplicitRetry" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1233635162" result="Passed" start-time="2026-11-21 11:55:07Z" end-time="2026-11-21 11:55:07Z" duration="0.202344" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="2567" name="ProtectiveClockFailureBlocksResumeAndAllowsCleanup" fullname="ResearchTeleopSessionTests.ProtectiveClockFailureBlocksResumeAndAllowsCleanup" methodname="ProtectiveClockFailureBlocksResumeAndAllowsCleanup" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="205673475" result="Passed" start-time="2026-11-21 11:55:07Z" end-time="2026-11-21 11:55:07Z" duration="0.105676" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+[ResearchControl] Observed server stop: state=Paused, reason=critical tracking error: elbow
+ResearchSimulationClient.SetTrialPausedAsync rejected: 
+Could not pause experiment time after server protection. Press B to clean up.
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 49.4 ms
+[ResearchTelemetryClient]  :: EndTrial: trial-1, result=aborted
+]]></output>
+        </test-case>
+        <test-case id="2563" name="ProtectivePauseFreezesClockEvenWhenInputCannotResume" fullname="ResearchTeleopSessionTests.ProtectivePauseFreezesClockEvenWhenInputCannotResume" methodname="ProtectivePauseFreezesClockEvenWhenInputCannotResume" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="108369470" result="Passed" start-time="2026-11-21 11:55:07Z" end-time="2026-11-21 11:55:07Z" duration="0.048707" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+[ResearchControl] Observed server stop: state=Paused, reason=critical tracking error: elbow
+[ResearchControl] shared action=Resume, state=Paused, trial=trial-1
+[ResearchControl] Requested Resume: state=Paused, trial=trial-1
+]]></output>
+        </test-case>
+        <test-case id="2634" name="RegistrationRetryKeepsOriginalTimestampAfterLostAcknowledgement" fullname="ResearchTeleopSessionTests.RegistrationRetryKeepsOriginalTimestampAfterLostAcknowledgement" methodname="RegistrationRetryKeepsOriginalTimestampAfterLostAcknowledgement" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="607191388" result="Passed" start-time="2026-11-21 11:55:07Z" end-time="2026-11-21 11:55:07Z" duration="0.100164" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+ResearchTelemetryClient.RegisterTrialContext failed: Status(StatusCode="Unavailable", Detail="ack lost")
+Trial registration failed. Press A to retry or B to exit.
+[ResearchTelemetryClient]  :: RegisterTrialContext: trial-1
+ResearchSimulationClient StartStateStream: trial-1, rate=60.0Hz
+]]></output>
+        </test-case>
+        <test-case id="2603" name="RejectedLaunchLeavesTaskAndInputsReadyForExplicitRetry" fullname="ResearchTeleopSessionTests.RejectedLaunchLeavesTaskAndInputsReadyForExplicitRetry" methodname="RejectedLaunchLeavesTaskAndInputsReadyForExplicitRetry" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1064753520" result="Passed" start-time="2026-11-21 11:55:07Z" end-time="2026-11-21 11:55:07Z" duration="0.007184" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-2, control=Cartesian/Absolute/Arms
+]]></output>
+        </test-case>
+        <test-case id="2600" name="RejectedStopRetainsSessionAndBlocksAnotherLaunch" fullname="ResearchTeleopSessionTests.RejectedStopRetainsSessionAndBlocksAnotherLaunch" methodname="RejectedStopRetainsSessionAndBlocksAnotherLaunch" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1208855875" result="Passed" start-time="2026-11-21 11:55:07Z" end-time="2026-11-21 11:55:07Z" duration="0.037839" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+]]></output>
+        </test-case>
+        <test-case id="2609" name="RelativeDropdownSendsRelativeInStartTeleopRequest" fullname="ResearchTeleopSessionTests.RelativeDropdownSendsRelativeInStartTeleopRequest" methodname="RelativeDropdownSendsRelativeInStartTeleopRequest" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="385126352" result="Passed" start-time="2026-11-21 11:55:07Z" end-time="2026-11-21 11:55:07Z" duration="0.021480" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Relative/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Relative/Arms
+]]></output>
+        </test-case>
+        <test-case id="2608" name="ResearchCatalogRefreshRequestsTheSelectedServerSource" fullname="ResearchTeleopSessionTests.ResearchCatalogRefreshRequestsTheSelectedServerSource" methodname="ResearchCatalogRefreshRequestsTheSelectedServerSource" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1965941276" result="Passed" start-time="2026-11-21 11:55:07Z" end-time="2026-11-21 11:55:07Z" duration="0.002313" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="2615" name="ResearchKeepsSharedInputAndPresentationUntilStopAcknowledged" fullname="ResearchTeleopSessionTests.ResearchKeepsSharedInputAndPresentationUntilStopAcknowledged" methodname="ResearchKeepsSharedInputAndPresentationUntilStopAcknowledged" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="2092550686" result="Passed" start-time="2026-11-21 11:55:07Z" end-time="2026-11-21 11:55:07Z" duration="0.018873" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+]]></output>
+        </test-case>
+        <test-case id="2580" name="ResearchLivekitTrialFlowKeepsRobotAndControlMetadataAfterRelease" fullname="ResearchTeleopSessionTests.ResearchLivekitTrialFlowKeepsRobotAndControlMetadataAfterRelease" methodname="ResearchLivekitTrialFlowKeepsRobotAndControlMetadataAfterRelease" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1504556643" result="Passed" start-time="2026-11-21 11:55:07Z" end-time="2026-11-21 11:55:07Z" duration="0.094215" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=44, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Relative/Arms, bindings=Arm=xr_controller,Head=xr_headset, armLength=0.62, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Relative/Arms
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 49.7 ms
+[ResearchTelemetryClient]  :: EndTrial: trial-1, result=completed
+[ResearchTeleop] StartTeleop request: robot=research-robot, revision=44, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Relative/Arms, bindings=Arm=xr_controller,Head=xr_headset, armLength=0.62, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-2, control=Cartesian/Relative/Arms
+]]></output>
+        </test-case>
+        <test-case id="2571" name="ResearchPanelSelectionLoadsCapabilitiesThroughArgus" fullname="ResearchTeleopSessionTests.ResearchPanelSelectionLoadsCapabilitiesThroughArgus" methodname="ResearchPanelSelectionLoadsCapabilitiesThroughArgus" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="2135241321" result="Passed" start-time="2026-11-21 11:55:07Z" end-time="2026-11-21 11:55:07Z" duration="0.022863" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="2601" name="ResearchUsesSharedPreviewAndMeasuredPresentationWithoutSimulatorOverwrite" fullname="ResearchTeleopSessionTests.ResearchUsesSharedPreviewAndMeasuredPresentationWithoutSimulatorOverwrite" methodname="ResearchUsesSharedPreviewAndMeasuredPresentationWithoutSimulatorOverwrite" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1719210678" result="Passed" start-time="2026-11-21 11:55:07Z" end-time="2026-11-21 11:55:07Z" duration="0.009916" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+]]></output>
+        </test-case>
+        <test-case id="2631" name="ResetFailureDoesNotCreateSessionOrAdvanceTrial" fullname="ResearchTeleopSessionTests.ResetFailureDoesNotCreateSessionOrAdvanceTrial" methodname="ResetFailureDoesNotCreateSessionOrAdvanceTrial" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="848121067" result="Passed" start-time="2026-11-21 11:55:07Z" end-time="2026-11-21 11:55:07Z" duration="0.022609" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[ResearchSimulationClient.ResetTrialAsync rejected: 
+Simulation ResetTrial failed; research trials cannot start.
+Simulation preparation failed. Use Launch to retry or B to exit.
+Wait for trial preparation, fresh robot feedback and Teleop readiness.
+]]></output>
+        </test-case>
+        <test-case id="2636" name="ResumeKeepsExperimentTimePausedUntilAuthoritativeTracking" fullname="ResearchTeleopSessionTests.ResumeKeepsExperimentTimePausedUntilAuthoritativeTracking" methodname="ResumeKeepsExperimentTimePausedUntilAuthoritativeTracking" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="80541666" result="Passed" start-time="2026-11-21 11:55:07Z" end-time="2026-11-21 11:55:07Z" duration="0.023357" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+[ResearchControl] Requested Resume: state=Paused, trial=trial-1
+]]></output>
+        </test-case>
+        <test-case id="2568" name="RosSummaryLoadsProfilesAndStartsWithCapabilityRevision" fullname="ResearchTeleopSessionTests.RosSummaryLoadsProfilesAndStartsWithCapabilityRevision" methodname="RosSummaryLoadsProfilesAndStartsWithCapabilityRevision" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1080337111" result="Passed" start-time="2026-11-21 11:55:07Z" end-time="2026-11-21 11:55:07Z" duration="0.005122" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=44, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Relative/Arms, bindings=Arm=xr_controller,Head=xr_headset, armLength=0.62, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Relative/Arms
+]]></output>
+        </test-case>
+        <test-case id="2607" name="SharedConfigurationBlocksUnsupportedResearchTaskAssembly" fullname="ResearchTeleopSessionTests.SharedConfigurationBlocksUnsupportedResearchTaskAssembly" methodname="SharedConfigurationBlocksUnsupportedResearchTaskAssembly" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1832348840" result="Passed" start-time="2026-11-21 11:55:07Z" end-time="2026-11-21 11:55:07Z" duration="0.012545" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="2605" name="SharedConfigurationLaunchPreservesPresenterArmLengthAndConfirmation" fullname="ResearchTeleopSessionTests.SharedConfigurationLaunchPreservesPresenterArmLengthAndConfirmation" methodname="SharedConfigurationLaunchPreservesPresenterArmLengthAndConfirmation" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1455909746" result="Passed" start-time="2026-11-21 11:55:07Z" end-time="2026-11-21 11:55:07Z" duration="0.017936" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.56, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+]]></output>
+        </test-case>
+        <test-case id="2590" name="SharedExitButtonUsesResearchCleanupWithoutPreparingNextTrial" fullname="ResearchTeleopSessionTests.SharedExitButtonUsesResearchCleanupWithoutPreparingNextTrial" methodname="SharedExitButtonUsesResearchCleanupWithoutPreparingNextTrial" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="317785869" result="Passed" start-time="2026-11-21 11:55:07Z" end-time="2026-11-21 11:55:07Z" duration="0.106195" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 49.8 ms
+[ResearchTelemetryClient]  :: EndTrial: trial-1, result=aborted
+]]></output>
+        </test-case>
+        <test-case id="2588" name="SharedPanelHonorsResearchReadinessAndTransitionGates" fullname="ResearchTeleopSessionTests.SharedPanelHonorsResearchReadinessAndTransitionGates" methodname="SharedPanelHonorsResearchReadinessAndTransitionGates" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="645165390" result="Passed" start-time="2026-11-21 11:55:07Z" end-time="2026-11-21 11:55:07Z" duration="0.027382" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+[ResearchControl] shared action=Start, state=Started, trial=trial-1
+Wait for trial preparation, fresh robot feedback and Teleop readiness.
+]]></output>
+        </test-case>
+        <test-case id="2595" name="SharedPanelKeepsTrialInformationVisibleAndExpandsLogDownwards" fullname="ResearchTeleopSessionTests.SharedPanelKeepsTrialInformationVisibleAndExpandsLogDownwards" methodname="SharedPanelKeepsTrialInformationVisibleAndExpandsLogDownwards" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="578063525" result="Passed" start-time="2026-11-21 11:55:07Z" end-time="2026-11-21 11:55:07Z" duration="0.018628" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[Cleanup failed
+]]></output>
+        </test-case>
+        <test-case id="2589" name="SharedPauseButtonKeepsCurrentTrialAndSession" fullname="ResearchTeleopSessionTests.SharedPauseButtonKeepsCurrentTrialAndSession" methodname="SharedPauseButtonKeepsCurrentTrialAndSession" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1768924920" result="Passed" start-time="2026-11-21 11:55:07Z" end-time="2026-11-21 11:55:07Z" duration="0.027234" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+[ResearchControl] shared action=Pause, state=ControlActive, trial=trial-1
+[ResearchControl] Requested Pause: state=ControlActive, trial=trial-1
+]]></output>
+        </test-case>
+        <test-case id="2561" name="SharedResetFreezesTrialClockAndRestoresItOnlyAfterTracking" fullname="ResearchTeleopSessionTests.SharedResetFreezesTrialClockAndRestoresItOnlyAfterTracking" methodname="SharedResetFreezesTrialClockAndRestoresItOnlyAfterTracking" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="299424404" result="Passed" start-time="2026-11-21 11:55:07Z" end-time="2026-11-21 11:55:08Z" duration="0.027706" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+[ResearchControl] Observed server stop: state=Resetting, reason=
+]]></output>
+        </test-case>
+        <test-case id="2606" name="SharedRobotSettingsKeepResearchAudioDisabled" fullname="ResearchTeleopSessionTests.SharedRobotSettingsKeepResearchAudioDisabled" methodname="SharedRobotSettingsKeepResearchAudioDisabled" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="227565159" result="Passed" start-time="2026-11-21 11:55:08Z" end-time="2026-11-21 11:55:08Z" duration="0.017360" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="2587" name="SharedStartButtonRegistersTrialBeforeSimulationAndControl" fullname="ResearchTeleopSessionTests.SharedStartButtonRegistersTrialBeforeSimulationAndControl" methodname="SharedStartButtonRegistersTrialBeforeSimulationAndControl" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1884287674" result="Passed" start-time="2026-11-21 11:55:08Z" end-time="2026-11-21 11:55:08Z" duration="0.034088" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+[ResearchControl] shared action=Start, state=Started, trial=trial-1
+[ResearchTelemetryClient]  :: RegisterTrialContext: trial-1
+ResearchSimulationClient StartStateStream: trial-1, rate=60.0Hz
+]]></output>
+        </test-case>
+        <test-case id="2614" name="SimulationReaderDrainsWhileUnitySchedulerIsBlocked" fullname="ResearchTeleopSessionTests.SimulationReaderDrainsWhileUnitySchedulerIsBlocked" methodname="SimulationReaderDrainsWhileUnitySchedulerIsBlocked" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1254922010" result="Passed" start-time="2026-11-21 11:55:08Z" end-time="2026-11-21 11:55:08Z" duration="0.047554" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[ResearchSimulationClient StartStateStream: trial-1, rate=60.0Hz
+]]></output>
+        </test-case>
+        <test-case id="2566" name="StaleProtectionDoesNotSendClockRequests" fullname="ResearchTeleopSessionTests.StaleProtectionDoesNotSendClockRequests" methodname="StaleProtectionDoesNotSendClockRequests" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="277409233" result="Passed" start-time="2026-11-21 11:55:08Z" end-time="2026-11-21 11:55:08Z" duration="0.016183" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+]]></output>
+        </test-case>
+        <test-case id="2638" name="StoppingSimulationStreamClearsBufferedFramesAndTerminalEvents" fullname="ResearchTeleopSessionTests.StoppingSimulationStreamClearsBufferedFramesAndTerminalEvents" methodname="StoppingSimulationStreamClearsBufferedFramesAndTerminalEvents" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1899446973" result="Passed" start-time="2026-11-21 11:55:08Z" end-time="2026-11-21 11:55:08Z" duration="0.012304" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="2619" name="TrialFinishWaitsForXBeforeCapturingPositionResettingAndLaunching" fullname="ResearchTeleopSessionTests.TrialFinishWaitsForXBeforeCapturingPositionResettingAndLaunching" methodname="TrialFinishWaitsForXBeforeCapturingPositionResettingAndLaunching" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1508896036" result="Passed" start-time="2026-11-21 11:55:08Z" end-time="2026-11-21 11:55:08Z" duration="0.082982" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 49.8 ms
+[ResearchTelemetryClient]  :: EndTrial: trial-1, result=completed
+Wait for trial preparation, fresh robot feedback and Teleop readiness.
+[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-2, control=Cartesian/Absolute/Arms
+]]></output>
+        </test-case>
+        <test-case id="2612" name="TrialRecordsActualSceneAndTrackingTransformsOnce" fullname="ResearchTeleopSessionTests.TrialRecordsActualSceneAndTrackingTransformsOnce" methodname="TrialRecordsActualSceneAndTrackingTransformsOnce" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1550387739" result="Passed" start-time="2026-11-21 11:55:08Z" end-time="2026-11-21 11:55:08Z" duration="0.088779" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTelemetryClient]  :: RegisterTrialContext: trial-1
+[ResearchTelemetryClient]  :: RegisterTrialContext: trial-1
+]]></output>
+        </test-case>
+        <test-case id="2581" name="UnknownStartupReturnsToConfigurationWithExplicitLaunchRecovery" fullname="ResearchTeleopSessionTests.UnknownStartupReturnsToConfigurationWithExplicitLaunchRecovery" methodname="UnknownStartupReturnsToConfigurationWithExplicitLaunchRecovery" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1843157237" result="Passed" start-time="2026-11-21 11:55:08Z" end-time="2026-11-21 11:55:08Z" duration="0.035625" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=44, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Relative/Arms, bindings=Arm=xr_controller,Head=xr_headset, armLength=0.55, audio=False
+Startup result is unknown. Request startup again to recover the session before ending it. Server recovery required.
+Startup result is unknown. Use Launch to recover the original request, then reconnect.
+Startup recovered and ended. Connect the robot again before Launch.
+]]></output>
+        </test-case>
+        <test-case id="2635" name="XHintDisappearsOnConfirmationAndBExitsBetweenTrials" fullname="ResearchTeleopSessionTests.XHintDisappearsOnConfirmationAndBExitsBetweenTrials" methodname="XHintDisappearsOnConfirmationAndBExitsBetweenTrials" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1681103918" result="Passed" start-time="2026-11-21 11:55:08Z" end-time="2026-11-21 11:55:08Z" duration="0.087767" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 49.9 ms
+[ResearchTelemetryClient]  :: EndTrial: trial-1, result=completed
+Destroy may not be called from edit mode! Use DestroyImmediate instead.
+Destroying an object in edit mode destroys it permanently.
+]]></output>
+        </test-case>
+        <test-case id="2564" name="XrTimeoutReadyRequiresAStartWithoutRegisteringANewTrial" fullname="ResearchTeleopSessionTests.XrTimeoutReadyRequiresAStartWithoutRegisteringANewTrial" methodname="XrTimeoutReadyRequiresAStartWithoutRegisteringANewTrial" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1354699342" result="Passed" start-time="2026-11-21 11:55:08Z" end-time="2026-11-21 11:55:08Z" duration="0.037689" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+[ResearchControl] shared action=Start, state=Started, trial=trial-1
+[ResearchControl] Observed server stop: state=Started, reason=XR input timeout
+[ResearchControl] Requested Start: state=Started, trial=trial-1
+Saving results to: /Users/wangyaoting/Library/Application Support/ZKHL/ARGUS/TestResults.xml
+]]></output>
+        </test-case>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

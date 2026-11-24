@@ -20,14 +20,14 @@ def task_and_evaluate(name, *, at_goal=False):
     task.start_trial(10.0)
     if name == 'pick_place':
         position = config['goal_zone']['center'] if at_goal else (0.4, 0, 1.06)
-        evaluate = lambda time: task._evaluate_at(time, position, 0.0)
+        evaluate = lambda time: task._evaluate_at(time, position, 0.0, table_contact=True)
     elif name == 'push_t':
         position = config['target_pose']['position'] if at_goal else (0.35, -0.08, 1.035)
         evaluate = lambda time: task._evaluate_at(time, position, 0.0, 0.0)
     else:
         target = (0.56, 0, 1.16)
-        position = (0.64, 0, 1.16) if at_goal else (0.38, 0, 1.045)
-        evaluate = lambda time: task._evaluate_at(time, position, target, 0.0)
+        position = (0.54, 0, 1.16) if at_goal else (0.38, 0, 1.045)
+        evaluate = lambda time: task._evaluate_at(time, position, target, 0.0, left_receiver_held=True, right_object_held=True)
     return task, evaluate
 
 

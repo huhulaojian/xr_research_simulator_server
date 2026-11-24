@@ -321,6 +321,17 @@ def test_c02_partial_commands_preserve_omitted_targets(simulator, joint_command_
     assert len(snapshot.target_positions) == 38
     action = engine.action_from_latest_command_sync()
     physics = engine.runtime.physics
+    finger_names = load_robot_config(engine.config, "CASBOT_02_7DA").discrete_joint_names
+    for name, target in zip(control_names, targets, strict=True):
+        actuator_id = physics.model.name2id(f"{name}_position", "actuator")
+        if name in finger_names:
+            assert action[actuator_id] == pytest.approx(min(target, 0.015))
+        else:
+            assert action[actuator_id] == pytest.approx(target)
+    # Named subsets preserve the final hand target in the command buffer; the
+    # downstream physical rate limiter reaches it across subsequent steps.
+    for _ in range(10):
+        action = engine.action_from_latest_command_sync()
     for name, target in zip(control_names, targets, strict=True):
         actuator_id = physics.model.name2id(f"{name}_position", "actuator")
         assert action[actuator_id] == pytest.approx(target)
@@ -480,3 +491,25 @@ def test_simulation_state_publisher_is_passive_and_includes_full_object_state(si
     engine.latest_frame = replace(frame, sim_time=float('nan'), sequence=2)
     bridge._publish_simulation_state()
     assert len(messages) == 2, "Invalid observation must not raise into the ROS command executor"
+
+
+def test_hand_gesture_frame_reaches_simulator_without_releasing_wrist_protection(simulator, joint_command_handler):
+    engine, bridge = simulator
+    asyncio.run(engine.load_task("CASBOT_02_7DA", "empty"))
+    assert _switch(bridge, True).success
+    names = engine.command_buffer.control_joint_names
+    targets = list(engine.command_buffer.snapshot().target_positions)
+    wrist_index = names.index("right_wrist_yaw_joint")
+    finger_index = names.index("right_index_proximal_joint")
+    targets[wrist_index] += 0.1
+    targets[finger_index] = 1.2
+    joint_command_handler(bridge, SimpleNamespace(name=names, position=targets))
+    assert engine.command_buffer.snapshot().last_reject_reason == ""
+    assert engine.command_buffer.snapshot().target_positions == targets
+    engine._step_locked()
+    rejected = list(targets)
+    rejected[wrist_index] += 1.0
+    rejected[finger_index] = 0.0
+    joint_command_handler(bridge, SimpleNamespace(name=names, position=rejected))
+    assert "target jump" in engine.command_buffer.snapshot().last_reject_reason
+    assert engine.command_buffer.snapshot().target_positions == targets

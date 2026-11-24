@@ -1,0 +1,29 @@
+{
+  "scope": "Current simulator assets versus independently copied Telemetry replay assets. Differences need attribution; they are not proof all replay geometry is wrong.",
+  "different_files": [
+    {
+      "path": "assets/tasks/insert_block/task.yaml",
+      "current_sha256": "6bc37fed31563e3b57cee5653dae0a5f0d0454d03946c6f6004a01ebfa1ad60b",
+      "replay_sha256": "d219b0b3ca5de71ba4c32e1aba430af559052fa703332d094bc0efc2d9f68271",
+      "snapshot_matches_replay": true
+    },
+    {
+      "path": "assets/tasks/pick_place/scene.xml",
+      "current_sha256": "034681a9717d9daf12d9b2d5e38a3574ca38100dbbcaf50768ad8aa1d7d0dc1a",
+      "replay_sha256": "57602e2f3512138709d34f2b1d30553f7fb297c8795edea08c841592d1456771",
+      "snapshot_matches_replay": true
+    },
+    {
+      "path": "assets/tasks/pick_place/task.yaml",
+      "current_sha256": "5e5c72bdb7e613d9954de6499199ffcc2b7f2cb57052079f0bebd32e40ba81ff",
+      "replay_sha256": "38dd0344c02253dee8c553dfcb2313b63cffcc4f3551b602854e3f3774a5afdb",
+      "snapshot_matches_replay": true
+    },
+    {
+      "path": "assets/tasks/push_t/task.yaml",
+      "current_sha256": "91f3bd76a1fa12ed85191da26eb035e5d89fb98c26494b02f50422ac2b8ef37b",
+      "replay_sha256": "303526a6ea8434982b4406ae2a3dc63454e4fb362d36f2a682d68c57bccb4f48",
+      "snapshot_matches_replay": true
+    }
+  ]
+}

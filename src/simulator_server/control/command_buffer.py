@@ -28,6 +28,7 @@ class CommandBuffer:
         self._teleoperation_enabled = False
         self._last_reject_reason = ""
         self._allow_partial_commands = False
+        self._discrete_joint_names: frozenset[str] = frozenset()
         self._lock = threading.Lock()
 
     def set_teleoperation_enabled(self, enabled: bool) -> None:
@@ -41,9 +42,17 @@ class CommandBuffer:
         teleoperation_enabled: bool = False,
         control_joint_names: list[str] | None = None,
         allow_partial_commands: bool = False,
+        discrete_joint_names: list[str] | None = None,
     ) -> None:
         """Discard previous commands and optionally seed a measured-position hold."""
         with self._lock:
+            next_joint_names = self.control_joint_names if control_joint_names is None else control_joint_names
+            discrete_names = [] if discrete_joint_names is None else discrete_joint_names
+            if (
+                any(not isinstance(name, str) or name not in next_joint_names for name in discrete_names)
+                or len(set(discrete_names)) != len(discrete_names)
+            ):
+                raise ValueError("discrete_joint_names must be unique configured control joints")
             if control_joint_names is not None:
                 if not control_joint_names:
                     raise ValueError("control_joint_names must not be empty")
@@ -52,6 +61,7 @@ class CommandBuffer:
                     name: index for index, name in enumerate(self.control_joint_names)
                 }
             self._allow_partial_commands = allow_partial_commands
+            self._discrete_joint_names = frozenset(discrete_names)
             self._target_positions = None
             if hold_positions is not None:
                 command = self._validate_and_order(
@@ -84,8 +94,10 @@ class CommandBuffer:
 
             if self._target_positions is not None:
                 max_delta = max(
-                    abs(new - old)
-                    for new, old in zip(command.positions, self._target_positions, strict=True)
+                    (abs(new - old)
+                     for name, new, old in zip(self.control_joint_names, command.positions, self._target_positions, strict=True)
+                     if name not in self._discrete_joint_names),
+                    default=0.0,
                 )
                 if max_delta > self.max_target_jump:
                     self._last_reject_reason = (

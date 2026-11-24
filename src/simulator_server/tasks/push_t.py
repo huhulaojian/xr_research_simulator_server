@@ -15,9 +15,9 @@ from simulator_server.tasks.base import (
 )
 from simulator_server.tasks.geometry import (
     axes_from_names,
-    overlap_ratio,
     projected_footprint,
     rotate_xy,
+    rotated_overlap_ratio,
     vector3,
     wrap_degrees,
 )
@@ -46,7 +46,11 @@ class PushTTaskAdapter(TaskAdapter):
             return
         sim_time = _sim_time(physics)
         object_position, object_yaw, object_speed = self._object_state(physics)
-        self._evaluate_at(sim_time, object_position, object_yaw, object_speed)
+        self._evaluate_at(
+            sim_time, object_position, object_yaw, object_speed,
+            drop_heights=self._drop_detector.heights(physics),
+            object_ground_contact=self._drop_detector.ground_contact(physics),
+        )
 
     def _evaluate_at(
         self,
@@ -54,10 +58,16 @@ class PushTTaskAdapter(TaskAdapter):
         object_position: tuple[float, float, float],
         object_yaw_radians: float,
         object_linear_speed: float,
+        *,
+        drop_heights: tuple[float, float] | None = None,
+        object_ground_contact: bool = False,
     ) -> None:
-        if self.is_paused:
+        if self.is_paused or self.task_state != TASK_RUNNING:
             return
         sim_time = self.trial_time(sim_time)
+        dropped = self._drop_detector.update(
+            sim_time, drop_heights, ground_contact=object_ground_contact,
+        )
         elapsed = max(0.0, sim_time - self._started_sim_time)
         time_limit = float(self.task_config.get("time_limit_seconds", 120.0))
         remaining = max(0.0, time_limit - elapsed)
@@ -75,18 +85,13 @@ class PushTTaskAdapter(TaskAdapter):
         horizontal_overlap = self._part_overlap("horizontal", object_position, object_yaw_radians)
         vertical_overlap = self._part_overlap("vertical", object_position, object_yaw_radians)
 
-        position_tolerance = float(self.task_config.get("position_tolerance_meters", 0.01))
-        yaw_tolerance = float(self.task_config.get("yaw_tolerance_degrees", 5.0))
-        required_overlap = float(self.task_config.get("required_part_overlap_ratio", 0.75))
+        required_overlap = float(self.task_config.get("required_part_overlap_ratio", 0.65))
         required_stable = float(self.task_config.get("required_stable_seconds", 0.2))
-        velocity_threshold = float(self.task_config.get("velocity_threshold", 0.02))
 
+        # Both parts must pass independently; allow only polygon arithmetic roundoff.
         aligned_now = (
-            position_error <= position_tolerance
-            and yaw_error <= yaw_tolerance
-            and horizontal_overlap >= required_overlap
-            and vertical_overlap >= required_overlap
-            and object_linear_speed <= velocity_threshold
+            not self._drop_detector.below_threshold
+            and min(horizontal_overlap, vertical_overlap) >= required_overlap - 1e-12
         )
         if aligned_now:
             if self._stable_started_sim_time is None:
@@ -99,8 +104,8 @@ class PushTTaskAdapter(TaskAdapter):
             else max(0.0, sim_time - self._stable_started_sim_time)
         )
 
-        out_of_bounds = _point_in_box(object_position, self.task_config["failure_zone"])
         payload = dict(self.task_payload)
+        payload.update(self._drop_detector.metrics)
         payload.update(
             {
                 "elapsed_seconds": elapsed,
@@ -118,9 +123,9 @@ class PushTTaskAdapter(TaskAdapter):
 
         if elapsed >= time_limit:
             self._transition(TASK_TIMEOUT, "task_timeout", "push_t_timeout")
-        elif out_of_bounds:
-            self._transition(TASK_FAILURE, "task_failure", "push_t_out_of_bounds")
-        elif stable_seconds >= required_stable:
+        elif dropped:
+            self._transition(TASK_FAILURE, "task_failure", "push_t_object_dropped")
+        elif aligned_now and stable_seconds >= required_stable:
             self._transition(TASK_SUCCESS, "task_success", "push_t_success")
 
     def _part_overlap(
@@ -148,7 +153,10 @@ class PushTTaskAdapter(TaskAdapter):
             vector3(target_config["size"]),
             table_axes,
         )
-        return overlap_ratio(part_footprint, target_footprint)
+        target_yaw = math.radians(float(self.task_config["target_pose"].get("yaw_degrees", 0.0)))
+        return rotated_overlap_ratio(
+            part_footprint, target_footprint, object_yaw_radians, target_yaw,
+        )
 
     def _transition(self, state: str, event_type: str, reason: str) -> None:
         if self._terminal_emitted:
@@ -174,15 +182,6 @@ class PushTTaskAdapter(TaskAdapter):
         if hasattr(data, "cvel"):
             speed = float(np.linalg.norm(np.asarray(data.cvel[body_id][3:6], dtype=np.float64)))
         return position, yaw, speed
-
-
-def _point_in_box(position: tuple[float, float, float], box_config: dict[str, Any]) -> bool:
-    center = vector3(box_config["center"])
-    size = vector3(box_config["size"])
-    return all(
-        abs(float(position[i]) - center[i]) <= size[i] * 0.5
-        for i in range(3)
-    )
 
 
 def _yaw_from_quat_wxyz(quat_wxyz) -> float:

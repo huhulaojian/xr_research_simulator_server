@@ -1,13 +1,16 @@
 <mujoco model="push_t_scene_bodies">
   <worldbody>
-    <body name="table" pos="0.55 0 0.98">
+    <body name="table" pos="0.55 0 0.95">
+      <!-- Rigid support under load. Priority prevents soft object/robot defaults
+           diluting this contact; 10 ms time constant is 2x the 5 ms step. -->
       <geom name="push_t_table_geom"
             type="box"
             size="0.40 0.35 0.04"
+            priority="3" solref="0.01 1" solimp="0.999 0.999 0.001" margin="0"
             rgba="0.45 0.45 0.45 1"/>
     </body>
 
-    <body name="receiver" pos="0.55 0.05 1.022">
+    <body name="receiver" pos="0.40 0.05 0.992">
       <geom name="push_t_target_horizontal_geom"
             type="box"
             size="0.06 0.02 0.003"
@@ -23,7 +26,7 @@
             rgba="0.1 0.75 0.25 0.35"/>
     </body>
 
-    <body name="push_t_object" pos="0.35 -0.08 1.035" quat="0.70710678 0 0 0.70710678">
+    <body name="push_t_object" pos="0.35 -0.08 1.005" quat="0.70710678 0 0 0.70710678">
       <freejoint name="push_t_object_freejoint"/>
       <geom name="push_t_object_horizontal_geom"
             type="box"

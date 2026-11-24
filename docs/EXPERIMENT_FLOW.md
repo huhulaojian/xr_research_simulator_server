@@ -1,6 +1,6 @@
 # Current Research Experiment Flow
 
-Updated: 2026-11-04. This document describes the current HTC client orchestration and the contracts implemented by the three services. It is the shared flow reference; service internals remain in each repository. The agreed preparation boundary is summarized below and detailed in [Research Lifecycle Recommendations](RESEARCH_LIFECYCLE_RECOMMENDATIONS.md). HTC now implements the per-trial session orchestration and A/B/X interaction; real ROS/device acceptance remains pending.
+Updated: 2026-11-23. This document describes the current HTC client orchestration and the contracts implemented by the three services. It is the shared flow reference; service internals remain in each repository. The agreed preparation boundary is summarized below and detailed in [Research Lifecycle Recommendations](RESEARCH_LIFECYCLE_RECOMMENDATIONS.md). The local three-service/HTC USB normal flow has completed one layout-blocked L4 hardware pilot: 12/12 Trials and 12/12 final TLX responses, including the last Trial, with matching local/remote records and a completed Session. New insertion rules and post-pilot UI/position changes still require targeted device retesting; fault injection and the task-blocked order are separate checks. See the [current readiness report](../../XRTELEOPHTC/docs/research-study-readiness/index.html).
 
 HTC ends each Teleop session successfully before simulator load/reset and starts the next session afterwards. This uses the existing disabled-mode guard. The former retained-session and post-Launch reload conflicts are addressed in the client; Teleop server and ARGUS code remain unchanged. The pause-clock and retry changes require updated Research Simulator and Research Telemetry services.
 
@@ -18,13 +18,13 @@ Unity connects to Teleop V3 at the selected discovery endpoint, and to `Research
 
 Services do not orchestrate one another through gRPC. Teleop controls the simulator through ROS2 service calls and command topics; telemetry subscribes passively. Neither producer waits for telemetry acknowledgements.
 
-HTC currently provides three tasks (`pick_place`, `push_t`, `insert_block`) for `CASBOT_02_7DA / brainco_hand`, crossed with four spatial conditions to form 12 randomized trials. Simulator additionally supports `empty` and W1 + F90 assets; that does not provide W1 Research task prefabs in HTC. See the [HTC Research description](../../XRTELEOPHTC/docs/RESEARCH_PROJECT_DESCRIPTION.md) for scene configuration and layout.
+HTC currently provides three tasks (`pick_place`, `push_t`, `insert_block`) for `CASBOT_02_7DA / brainco_hand`, crossed with four spatial conditions to form 12 planned Trials, arranged in layout-blocked or task-blocked groups with saved allocation and order. Simulator additionally supports `empty` and W1 + F90 assets; that does not provide W1 Research task prefabs in HTC. See the [HTC Research description](../../XRTELEOPHTC/docs/RESEARCH_PROJECT_DESCRIPTION.md) for scene configuration and layout.
 
 ## Distinct Lifecycles
 
 | Boundary | Current meaning |
 | --- | --- |
-| Experiment Session | HTC participant/session metadata and a randomized trial queue |
+| Experiment Session | HTC participant/session metadata, saved group/order and planned Trial queue; separate practice/formal purposes |
 | Teleop `StartTeleop` / `StopTeleop` | Resource session and ROS mode activation/deactivation; client and Teleop session IDs identify requests |
 | Teleop `StartControl` / `StopControl` | Control execution inside the Teleop session; stopping control does not deactivate the ROS mode |
 | Telemetry `RegisterTrialContext` / `EndTrial` | Recording window for one Research trial |
@@ -35,7 +35,7 @@ The experiment session ID, Teleop session ID and Research trial ID are separate.
 ## Trial Preparation Boundary
 
 One Research Session contains multiple trials, each with its own Teleop session.
-HTC creates and ends those sessions. After each completed trial, users return to their starting position and press left-controller X to confirm the next layout; after preparation/readiness, press A to start. The first trial is prepared by Launch. Continuous media and very fast transitions between trials are not required.
+HTC creates and ends those sessions. After each finalized formal Trial, users submit its six-item TLX, rest as needed, return to their starting position and press left-controller X or click the continuation button to confirm the next layout; after preparation/readiness, press A to start. The first trial is prepared by Launch. Continuous media and very fast transitions between trials are not required.
 Simulator owns the complete initial physical state before **every** trial: robot
 positions/velocities, task-object poses/velocities, task evaluation, clock and events.
 An unchanged scene may be reused, but reset is mandatory. Keeping LoadTask followed
@@ -45,7 +45,9 @@ by ResetTrial for every trial is also valid; conditional loading is optional.
 Finish Trial N (skip prior-trial cleanup for the first trial)
   -> StopTeleop succeeds: control stopped, mode disabled, session cleaned up
   -> stop previous simulator trial/streams/capture and finalize EndTrial
-  -> Between trials: show X hint; X hides the hint and captures the current HMD anchor
+  -> Formal Trial: answer six Raw NASA-TLX items, review and submit (also after Trial 12)
+  -> Non-final Trial: rest, then X or click continuation; capture the current HMD anchor
+  -> Final Trial: completion after TLX; no thirteenth Teleop session
   -> TrialPreparing: LoadTask as needed; Simulator resets robot and task objects
   -> automatically StartTeleop with a new session ID; bind inputs/model/media
   -> reapply client SceneConfig; synchronize fresh measured feedback and inputs
@@ -67,7 +69,7 @@ or reset the server. Preparation opens no next-trial recording window or task cl
 physics and feedback may continue.
 
 Normal trial completion uses StopTeleop, which stops control internally; do not send
-an extra StopControl. Task results finish the current trial; X confirms preparation of the next trial.
+an extra StopControl. Task results finish the current Trial. Formal Trials then collect TLX; X or clicking continuation confirms preparation after submission.
 B also uses StopTeleop but exits the research session and cancels further preparation.
 A starts/pauses/resumes within the appropriate phase. X only confirms the next trial between trials; early presses are ignored. ResetControl is not used for trial preparation. MainScene and ARGUS remain
 unaware of Research.
@@ -87,14 +89,14 @@ See the [implementation recommendations](RESEARCH_LIFECYCLE_RECOMMENDATIONS.md).
 2. Prepare the task prefab and spatial layout. With no active/recovery Teleop session and no pending previous-trial cleanup, await Simulator LoadTask and ResetTrial. HTC currently performs both for every trial.
 3. StartTeleop for this trial, bind input/model/media and observe measured state. Restore cached client SceneConfig after Teleop binding without reloading the server. Wait for authoritative READY, fresh input/command evidence and a measured frame received within 0.5 seconds. Relative READY does not require solved preview.
 4. A registers telemetry, rechecks readiness, starts the simulator trial and streams, then calls StartControl. Registration opens capture; StartTrial starts the task clock. A successful StartControl response is not evidence of TRACKING. A during an active trial pauses/resumes control and experiment time. HTC freezes the simulator task clock before PauseTeleop and resumes it only after authoritative TRACKING following ResumeTeleop. Physics and recording continue; timeout and stable-success time exclude pauses. Failed synchronization blocks progression and requires B cleanup.
-5. Task results or the Research UI call StopTeleop, then stop the simulator trial/streams and capture, and EndTrial. After successful cleanup HTC shows the X hint and waits. X hides that hint, captures the new participant anchor and prepares a new session for the next trial; A cannot bypass X. The last trial ends without another launch. The terminal outcome is latched before StopTeleop so any cleanup failure/B recovery retains it. Failed EndTrial keeps the original result/window for retry; failed simulation/session cleanup blocks advancement.
-6. B records exit intent before waiting for the active transition and cancels pending Teleop operations and telemetry registration. It closes any allocated session and recording, then releases research resources/connections and clears the queue. Late callbacks cannot restart preparation. StopTeleop already stops control; HTC does not send an additional StopControl.
+5. Task results or the Research UI call StopTeleop, then stop the simulator trial/streams and capture, and EndTrial. After successful cleanup, each formal Trial opens its six-item TLX. Submission opens rest/continuation for non-final Trials; X or clicking continuation captures the new participant anchor and prepares a new session. A cannot bypass questionnaire submission or explicit continuation. The last Trial also collects TLX; submission completes the Session without another launch. The terminal outcome is latched before StopTeleop so any cleanup failure/B recovery retains it. Failed EndTrial keeps the original result/window for retry; failed simulation/session cleanup blocks advancement.
+6. B records exit intent before waiting for the active transition and cancels pending Teleop operations and telemetry registration. It closes any allocated session and recording, then releases Trial resources and clears the queue, returning home with service connections and configuration choices retained. Disconnect separately closes the connections after successful cleanup. Late callbacks cannot restart preparation. StopTeleop already stops control; HTC does not send an additional StopControl.
 
 Simulation lifecycle RPCs are awaited asynchronously with a 10-second deadline so B can be received during preparation. Exit waits for the in-flight outcome and cleanup. Failed preparation can be retried with Launch once any allocated session is closed; failed simulation/control start finalizes the registered trial before an explicit next preparation. Stream generations and trial IDs reject stale simulator data; Teleop preparation callbacks and measured readiness are reset per session.
 
 Telemetry unary calls use a 10-second deadline. A registration attempt retains its context/timestamp across retries and B cleanup, even if no acknowledgement arrived. Repeating the same active registration reuses its writer; repeating an acknowledged finalization returns success without rewriting its result. Conflicting context/results are rejected. Cleanup of an unregistered trial remembers cancellation so a late registration cannot reopen it. Retry history is in memory; this is not restart recovery.
 
-Real three-service and HTC-device validation remains required. Client disconnect detection and telemetry watchdog finalization are not implemented.
+The completed hardware pilot verifies the normal full-session path, including all 12 questionnaires. Four insertions originally timed out; re-evaluation with `round_insert_v2` yields success for overlap/side_by_side and timeout for side_facing/face_to_face. Original outcomes and TLX remain unchanged. This recorded-state re-evaluation does not replace the revised rule's device retest. Disconnect/fault scenarios remain separate from this successful normal-flow acceptance.
 
 ## ROS and Recording Contracts
 
@@ -120,8 +122,8 @@ Teleop RL does not publish `/orig_command`; HTC Research supplies raw controller
 - [HTC Research description](../../XRTELEOPHTC/docs/RESEARCH_PROJECT_DESCRIPTION.md): client behavior, scene configuration and experiment UI.
 - [Simulator architecture](ARCHITECTURE.md) and [task specifications](TASKS.md): physics, ROS contract and task behavior.
 - [Telemetry architecture](../../xr_research_telemetry_server/docs/ARCHITECTURE.md): recording and storage contracts.
-- [Teleop V3 interface](../../xr_teleop_server_lite/docs/xr_client_v3_interface.md): session and control protocol.
+- [Teleop XR protocol](../../xr_teleop_server_lite/protocal/proto/xr_teleop.proto): session and control protocol.
 - [ARGUS documentation](../../ARGUS/Documentation~/README.md): shared client APIs and platform boundaries.
-- [Lifecycle recommendations](RESEARCH_LIFECYCLE_RECOMMENDATIONS.md): agreed simulator-owned trial reset, per-trial Teleop sessions, A/B/X behavior and remaining implementation/validation work.
+- [Lifecycle recommendations](RESEARCH_LIFECYCLE_RECOMMENDATIONS.md): historical rationale for simulator-owned trial reset, per-trial Teleop sessions and A/B/X behavior; the current flow and acceptance status are maintained here.
 
 Cross-repository links assume sibling checkouts under the same parent directory. Historical migration and test records describe their dated revisions; they do not establish current three-service acceptance.

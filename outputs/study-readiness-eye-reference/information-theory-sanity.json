@@ -1,0 +1,26 @@
+{
+  "scope": "Synthetic binary-process sanity checks only; not participant data and not a validated production MI/TE pipeline",
+  "seed": 20261120,
+  "samples_per_example": 20000,
+  "units": "bits per evaluated sample",
+  "estimator": "empirical discrete plug-in MI/CMI; no bias correction; expected finite-sample residuals",
+  "independent": {
+    "mi": 9.404274114733525e-05
+  },
+  "common_cause": {
+    "definition": "G=S xor independent Bernoulli(.05); A=S xor independent Bernoulli(.05)",
+    "mi": 0.546676543827329,
+    "cmi_given_s": 3.887793569554791e-05
+  },
+  "known_one_step_delay": {
+    "definition": "iid G; A[t+1]=G[t] xor Bernoulli(.1)",
+    "same_time_mi": 1.9482630478283e-06,
+    "one_step_lag_mi": 0.5330568279369259,
+    "one_step_te_g_to_a": 0.5331250396540476,
+    "one_step_te_a_to_g": 1.4860369856679486e-05
+  },
+  "limitations": [
+    "Binary iid examples do not validate continuous estimators, clock alignment, autocorrelation-preserving nulls or real task labels.",
+    "No inference about current participants, layouts, gaze causation or intelligent behavior."
+  ]
+}

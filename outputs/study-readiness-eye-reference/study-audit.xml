@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Passed" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-11-20 13:47:59Z" end-time="2026-11-20 13:48:02Z" duration="2.9325985">
+  <test-suite type="TestSuite" id="1000" name="ARGUS" fullname="ARGUS" runstate="Runnable" testcasecount="1362" result="Passed" start-time="2026-11-20 13:47:59Z" end-time="2026-11-20 13:48:02Z" duration="2.932599" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="2652" name="HTC.Research.Tests.EditMode.dll" fullname="/Users/wangyaoting/Projects/XRTELEOPHTC/Library/ScriptAssemblies/HTC.Research.Tests.EditMode.dll" runstate="Runnable" testcasecount="109" result="Passed" start-time="2026-11-20 13:47:59Z" end-time="2026-11-20 13:48:02Z" duration="2.923922" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="50049" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestFixture" id="2559" name="ResearchTeleopSessionTests" fullname="ResearchTeleopSessionTests" classname="ResearchTeleopSessionTests" runstate="Runnable" testcasecount="81" result="Passed" start-time="2026-11-20 13:47:59Z" end-time="2026-11-20 13:48:02Z" duration="2.922428" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-case id="2596" name="StudyAuditCompletesActualSceneTwelveTrialPlan" fullname="ResearchTeleopSessionTests.StudyAuditCompletesActualSceneTwelveTrialPlan" methodname="StudyAuditCompletesActualSceneTwelveTrialPlan" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="2111074222" result="Passed" start-time="2026-11-20 13:47:59Z" end-time="2026-11-20 13:48:02Z" duration="2.911342" asserts="0">
+          <properties>
+            <property name="_JOINTYPE" value="UnityCombinatorial" />
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[Left hand root initial local pos: (0.00, 0.00, 0.00)
+Right hand root initial local pos: (0.00, 0.00, 0.00)
+Left hand root initial local pos: (0.00, 0.00, 0.00)
+Right hand root initial local pos: (0.00, 0.00, 0.00)
+[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-1, control=Cartesian/Absolute/Arms
+[ResearchTelemetryClient]  :: RegisterTrialContext: f29c62befccb4d6aa426c174194a96e7
+ResearchSimulationClient StartStateStream: f29c62befccb4d6aa426c174194a96e7, rate=60.0Hz
+[ResearchControl] Requested Pause: state=ControlActive, trial=f29c62befccb4d6aa426c174194a96e7
+The operation is not valid in the current session state.
+[ResearchTelemetryClient]  :: Eye stream drain: 0.1 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 48.1 ms
+[ResearchTelemetryClient]  :: EndTrial: f29c62befccb4d6aa426c174194a96e7, result=completed
+Wait for trial preparation, fresh robot feedback and Teleop readiness.
+Destroy may not be called from edit mode! Use DestroyImmediate instead.
+Destroying an object in edit mode destroys it permanently.
+[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-2, control=Cartesian/Absolute/Arms
+[ResearchTelemetryClient]  :: RegisterTrialContext: 59a019fe770146b6b7f0bc7322ea1251
+ResearchSimulationClient StartStateStream: 59a019fe770146b6b7f0bc7322ea1251, rate=60.0Hz
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 49.8 ms
+[ResearchTelemetryClient]  :: EndTrial: 59a019fe770146b6b7f0bc7322ea1251, result=failed
+Wait for trial preparation, fresh robot feedback and Teleop readiness.
+Destroy may not be called from edit mode! Use DestroyImmediate instead.
+Destroying an object in edit mode destroys it permanently.
+[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-3, control=Cartesian/Absolute/Arms
+[ResearchTelemetryClient]  :: RegisterTrialContext: f3a20c0a787e45d39a527a7e735b7c82
+ResearchSimulationClient StartStateStream: f3a20c0a787e45d39a527a7e735b7c82, rate=60.0Hz
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 49.8 ms
+ResearchTelemetryClient.EndTrial rejected: 
+Trial cleanup failed. Press B to retry cleanup; the next trial is blocked.
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 49.8 ms
+[ResearchTelemetryClient]  :: EndTrial: f3a20c0a787e45d39a527a7e735b7c82, result=failed
+Wait for trial preparation, fresh robot feedback and Teleop readiness.
+Destroy may not be called from edit mode! Use DestroyImmediate instead.
+Destroying an object in edit mode destroys it permanently.
+[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-4, control=Cartesian/Absolute/Arms
+[ResearchTelemetryClient]  :: RegisterTrialContext: 2536f7575df84fe8bee3a38a1de063ec
+ResearchSimulationClient StartStateStream: 2536f7575df84fe8bee3a38a1de063ec, rate=60.0Hz
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 49.8 ms
+[ResearchTelemetryClient]  :: EndTrial: 2536f7575df84fe8bee3a38a1de063ec, result=completed
+Wait for trial preparation, fresh robot feedback and Teleop readiness.
+Destroy may not be called from edit mode! Use DestroyImmediate instead.
+Destroying an object in edit mode destroys it permanently.
+[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-5, control=Cartesian/Absolute/Arms
+[ResearchTelemetryClient]  :: RegisterTrialContext: 2711c9ca484945bfa479abe783b7e561
+ResearchSimulationClient StartStateStream: 2711c9ca484945bfa479abe783b7e561, rate=60.0Hz
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 49.8 ms
+[ResearchTelemetryClient]  :: EndTrial: 2711c9ca484945bfa479abe783b7e561, result=failed
+Wait for trial preparation, fresh robot feedback and Teleop readiness.
+Destroy may not be called from edit mode! Use DestroyImmediate instead.
+Destroying an object in edit mode destroys it permanently.
+[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-6, control=Cartesian/Absolute/Arms
+[ResearchTelemetryClient]  :: RegisterTrialContext: 385d151f92fd481caf5892c7fd29a214
+ResearchSimulationClient StartStateStream: 385d151f92fd481caf5892c7fd29a214, rate=60.0Hz
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 49.7 ms
+[ResearchTelemetryClient]  :: EndTrial: 385d151f92fd481caf5892c7fd29a214, result=failed
+Wait for trial preparation, fresh robot feedback and Teleop readiness.
+Destroy may not be called from edit mode! Use DestroyImmediate instead.
+Destroying an object in edit mode destroys it permanently.
+[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-7, control=Cartesian/Absolute/Arms
+[ResearchTelemetryClient]  :: RegisterTrialContext: 9b17042147ec44bfaaa099d23aa88ec6
+ResearchSimulationClient StartStateStream: 9b17042147ec44bfaaa099d23aa88ec6, rate=60.0Hz
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 49.8 ms
+[ResearchTelemetryClient]  :: EndTrial: 9b17042147ec44bfaaa099d23aa88ec6, result=completed
+Wait for trial preparation, fresh robot feedback and Teleop readiness.
+Destroy may not be called from edit mode! Use DestroyImmediate instead.
+Destroying an object in edit mode destroys it permanently.
+[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-8, control=Cartesian/Absolute/Arms
+[ResearchTelemetryClient]  :: RegisterTrialContext: 2d265643b93245179cc6ba2ba6f33760
+ResearchSimulationClient StartStateStream: 2d265643b93245179cc6ba2ba6f33760, rate=60.0Hz
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 49.8 ms
+[ResearchTelemetryClient]  :: EndTrial: 2d265643b93245179cc6ba2ba6f33760, result=failed
+Wait for trial preparation, fresh robot feedback and Teleop readiness.
+Destroy may not be called from edit mode! Use DestroyImmediate instead.
+Destroying an object in edit mode destroys it permanently.
+[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-9, control=Cartesian/Absolute/Arms
+[ResearchTelemetryClient]  :: RegisterTrialContext: 50b32375f8bc41b8912b35e9e10954a4
+ResearchSimulationClient StartStateStream: 50b32375f8bc41b8912b35e9e10954a4, rate=60.0Hz
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 49.8 ms
+[ResearchTelemetryClient]  :: EndTrial: 50b32375f8bc41b8912b35e9e10954a4, result=failed
+Wait for trial preparation, fresh robot feedback and Teleop readiness.
+Destroy may not be called from edit mode! Use DestroyImmediate instead.
+Destroying an object in edit mode destroys it permanently.
+[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-10, control=Cartesian/Absolute/Arms
+[ResearchTelemetryClient]  :: RegisterTrialContext: 90949bf4177345109b75aa097218e885
+ResearchSimulationClient StartStateStream: 90949bf4177345109b75aa097218e885, rate=60.0Hz
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 49.7 ms
+[ResearchTelemetryClient]  :: EndTrial: 90949bf4177345109b75aa097218e885, result=completed
+Wait for trial preparation, fresh robot feedback and Teleop readiness.
+Destroy may not be called from edit mode! Use DestroyImmediate instead.
+Destroying an object in edit mode destroys it permanently.
+[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-11, control=Cartesian/Absolute/Arms
+[ResearchTelemetryClient]  :: RegisterTrialContext: e9b93a430f27441cad8b530496bf6aeb
+ResearchSimulationClient StartStateStream: e9b93a430f27441cad8b530496bf6aeb, rate=60.0Hz
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 49.8 ms
+[ResearchTelemetryClient]  :: EndTrial: e9b93a430f27441cad8b530496bf6aeb, result=failed
+Wait for trial preparation, fresh robot feedback and Teleop readiness.
+Destroy may not be called from edit mode! Use DestroyImmediate instead.
+Destroying an object in edit mode destroys it permanently.
+[ResearchTeleop] StartTeleop request: robot=research-robot, revision=7, assembly=CASBOT_02_7DA/brainco_hand, control=Cartesian/Absolute/Arms, bindings=Arm=xr_controller,Head=xr_headset,EndEffector=xr_gripper_state, armLength=0.55, audio=False
+[ResearchTeleop] StartTeleop resolved: session=teleop-session-12, control=Cartesian/Absolute/Arms
+[ResearchTelemetryClient]  :: RegisterTrialContext: ac5779c2e5954093830163040c96506c
+ResearchSimulationClient StartStateStream: ac5779c2e5954093830163040c96506c, rate=60.0Hz
+[ResearchTelemetryClient]  :: Eye stream drain: 0.0 ms
+[ResearchTelemetryClient]  :: EndTrial RPC: 49.7 ms
+[ResearchTelemetryClient]  :: EndTrial: ac5779c2e5954093830163040c96506c, result=failed
+]]></output>
+        </test-case>
+        <test-case id="2597" name="StudyAuditParticipantIdentityCanCollideAcrossAppInstances" fullname="ResearchTeleopSessionTests.StudyAuditParticipantIdentityCanCollideAcrossAppInstances" methodname="StudyAuditParticipantIdentityCanCollideAcrossAppInstances" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="1426908197" result="Passed" start-time="2026-11-20 13:48:02Z" end-time="2026-11-20 13:48:02Z" duration="0.002187" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+        </test-case>
+        <test-case id="2598" name="StudyAuditWireContextDoesNotCarryClientTrialStartEnd" fullname="ResearchTeleopSessionTests.StudyAuditWireContextDoesNotCarryClientTrialStartEnd" methodname="StudyAuditWireContextDoesNotCarryClientTrialStartEnd" classname="ResearchTeleopSessionTests" runstate="Runnable" seed="861347211" result="Passed" start-time="2026-11-20 13:48:02Z" end-time="2026-11-20 13:48:02Z" duration="0.000860" asserts="0">
+          <properties>
+            <property name="retryIteration" value="0" />
+            <property name="repeatIteration" value="0" />
+          </properties>
+          <output><![CDATA[Saving results to: /Users/wangyaoting/Library/Application Support/ZKHL/ARGUS/TestResults.xml
+]]></output>
+        </test-case>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -3,33 +3,38 @@ scene_body_path: "scene.xml"
 time_limit_seconds: 60.0
 primary_object_id: "pick_place_primary_object"
 primary_object_body: "pick_place_primary_object"
+support_surface_body: "table"
 primary_object_size: [0.06, 0.06, 0.06]
 table_plane_axes: ["x", "y"]
-required_overlap_ratio: 0.7
+required_overlap_ratio: 0.65
 required_stable_seconds: 0.25
 velocity_threshold: 0.02
 goal_zone:
-  center: [0.40, 0.1, 1.02]
+  center: [0.40, 0.1, 0.99]
   size: [0.08, 0.08, 0.01]
-failure_zone:
-  center: [0.0, -0.35, 1.60]
-  size: [0.8, 0.25, 0.04]
+drop_failure:
+  ground_geom: "ground"
+  table_geom: "pick_place_table_geom"
+  object_geoms:
+    - "pick_place_primary_object_geom"
+  clearance_meters: 0.05
+  required_seconds: 0.2
 objects:
   - object_id: "pick_place_primary_object"
     semantic_type: "task_object"
     body_name: "pick_place_primary_object"
     initial_pose:
-      position: [0.40, 0.0, 1.06]
+      position: [0.40, -0.05, 1.03]
       rotation: [0.0, 0.0, 0.0, 1.0]
   - object_id: "table"
     semantic_type: "table"
     body_name: "table"
     initial_pose:
-      position: [0.55, 0.0, 0.98]
+      position: [0.55, 0.0, 0.95]
       rotation: [0.0, 0.0, 0.0, 1.0]
   - object_id: "receiver"
     semantic_type: "receiver"
     body_name: "receiver"
     initial_pose:
-      position: [0.40, 0.1, 1.02]
+      position: [0.40, 0.1, 0.99]
       rotation: [0.0, 0.0, 0.0, 1.0]

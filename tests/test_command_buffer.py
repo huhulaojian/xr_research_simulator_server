@@ -90,3 +90,27 @@ def test_partial_commands_require_existing_hold_and_explicit_enablement():
     command_buffer.reset([0.0, 0.0], teleoperation_enabled=True)
     assert not command_buffer.submit(["joint_a"], [0.1], now=3.0)
     assert command_buffer.snapshot().target_positions == [0.0, 0.0]
+
+
+def test_discrete_finger_pose_switch_keeps_wrist_motion_in_same_frame():
+    command_buffer = CommandBuffer(
+        ["wrist", "finger"], max_target_jump=0.25, command_timeout_sec=0.25,
+    )
+    command_buffer.reset([0.0, 0.0], teleoperation_enabled=True, discrete_joint_names=["finger"])
+    assert command_buffer.submit(["wrist", "finger"], [0.1, 1.2], now=1.0)
+    assert command_buffer.submit(["wrist", "finger"], [0.2, 0.0], now=1.1)
+    assert command_buffer.snapshot(now=1.1).target_positions == [0.2, 0.0]
+    # A genuine wrist jump still rejects the entire command atomically.
+    assert not command_buffer.submit(["wrist", "finger"], [1.0, 1.2], now=1.2)
+    assert command_buffer.snapshot(now=1.2).target_positions == [0.2, 0.0]
+    assert "target jump" in command_buffer.snapshot(now=1.2).last_reject_reason
+
+
+def test_discrete_joints_still_require_finite_named_values_and_reset_policy():
+    command_buffer = CommandBuffer(["finger"], max_target_jump=0.25, command_timeout_sec=0.25)
+    command_buffer.reset([0.0], teleoperation_enabled=True, discrete_joint_names=["finger"])
+    assert not command_buffer.submit(["finger"], [float("nan")], now=1.0)
+    assert not command_buffer.submit(["unknown"], [1.2], now=1.0)
+    assert command_buffer.submit(["finger"], [1.2], now=1.1)
+    command_buffer.reset([0.0], teleoperation_enabled=True)
+    assert not command_buffer.submit(["finger"], [1.2], now=2.0)

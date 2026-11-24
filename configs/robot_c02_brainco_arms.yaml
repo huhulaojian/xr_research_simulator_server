@@ -49,6 +49,36 @@ control_joint_names:
 - right_pinky_proximal_joint
 - right_pinky_distal_joint
 
+# Discrete hand poses may switch instantly; arm/wrist/head jump protection remains active.
+discrete_joint_names:
+- left_thumb_metacarpal_joint
+- left_thumb_proximal_joint
+- left_thumb_distal_joint
+- left_index_proximal_joint
+- left_index_distal_joint
+- left_middle_proximal_joint
+- left_middle_distal_joint
+- left_ring_proximal_joint
+- left_ring_distal_joint
+- left_pinky_proximal_joint
+- left_pinky_distal_joint
+- right_thumb_metacarpal_joint
+- right_thumb_proximal_joint
+- right_thumb_distal_joint
+- right_index_proximal_joint
+- right_index_distal_joint
+- right_middle_proximal_joint
+- right_middle_distal_joint
+- right_ring_proximal_joint
+- right_ring_distal_joint
+- right_pinky_proximal_joint
+- right_pinky_distal_joint
+
+# Research development profile: synchronized target limits; physical torque/contact values live in MJCF.
+finger_motion:
+  closing_velocity: 3.0
+  opening_velocity: 6.0
+
 # Start each task/trial with bent elbows so the forearms are raised. Angles in radians.
 initial_joint_positions:
   left_elbow_pitch_joint: -1.57

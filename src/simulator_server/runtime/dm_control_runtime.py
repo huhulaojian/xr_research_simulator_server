@@ -11,6 +11,7 @@ from loguru import logger
 
 from simulator_server.config import AppConfig
 from simulator_server.control.command import CommandBufferSnapshot
+from simulator_server.control.finger_motion import FingerTargetLimiter
 from simulator_server.robots.robot_config import load_robot_config
 from simulator_server.runtime.base import (
     ObjectConfigState,
@@ -55,8 +56,10 @@ class DmControlRuntime(SimulationRuntime):
         self._initial_joint_positions = robot_config.initial_joint_positions
         self._actuator_ids_by_joint: dict[str, int] = {}
         self._current_robot_type = ""
+        self._finger_motion = None
 
     def load_task(self, robot_type: str, task_type: str, task: TaskAdapter) -> SceneConfigState:
+        self._finger_motion = None
         self._robot_asset(robot_type)
         robot_config = load_robot_config(self.config, robot_type)
         self._current_robot_type = robot_type
@@ -77,6 +80,7 @@ class DmControlRuntime(SimulationRuntime):
             scene = self._build_scene_config_from_physics(robot_type, task_type, task_config)
             self.current_scene = scene
             self._apply_object_initial_poses()
+            self._configure_finger_motion(robot_config)
             logger.info(
                 "Loaded task {} with robot {} from MJCF: {}",
                 task_type,
@@ -97,6 +101,24 @@ class DmControlRuntime(SimulationRuntime):
         self.current_scene = scene
         return scene
 
+    def _configure_finger_motion(self, robot_config):
+        self._finger_motion = None
+        if robot_config.finger_motion is None:
+            return
+        groups = [[self._actuator_ids_by_joint[name] for name in robot_config.discrete_joint_names
+                   if name.startswith(side + "_")] for side in ("left", "right")]
+        if not all(groups):
+            raise ValueError("BrainCo finger motion requires explicit left/right finger groups")
+        self._finger_motion = FingerTargetLimiter(robot_config.finger_motion, groups, self.physics.data.ctrl)
+
+    def _reset_finger_motion(self):
+        if self._finger_motion is not None:
+            targets = np.array(self.physics.data.ctrl, copy=True)
+            for name, actuator in self._actuator_ids_by_joint.items():
+                joint = self._name2id(name, "joint")
+                targets[actuator] = self.physics.data.qpos[self.physics.model.jnt_qposadr[joint]]
+            self._finger_motion.reset(targets)
+
     def reset_trial(self, trial_context: dict[str, Any], random_seed: int) -> SceneConfigState:
         if self.current_scene is None:
             if self.task is None:
@@ -116,12 +138,15 @@ class DmControlRuntime(SimulationRuntime):
             self.physics.reset()
             self._apply_robot_initial_positions()
             self._apply_object_initial_poses()
+        self._reset_finger_motion()
         return self.current_scene
 
     def start_trial(self, trial_id: str) -> float:
         self.current_trial_id = trial_id
         self.sequence = 0
         self._started_at = time.time()
+        if self._finger_motion is not None:
+            self._finger_motion.peak_torque = 0.0
         return self._sim_time()
 
     def stop_trial(self, trial_id: str, reason: str) -> float:
@@ -150,7 +175,7 @@ class DmControlRuntime(SimulationRuntime):
                 object_poses=self._object_poses(),
                 contacts=[],
                 task_state="running",
-                task_payload={},
+                task_payload={"finger_control": self._finger_motion.diagnostics(self.physics.model, self.physics.data)} if self._finger_motion is not None else {},
             ),
         )
 
@@ -162,6 +187,7 @@ class DmControlRuntime(SimulationRuntime):
         if state is not None:
             for name, position in zip(state.joint_names, state.qpos, strict=True):
                 self.physics.data.ctrl[self._actuator_ids_by_joint[name]] = position
+            self._reset_finger_motion()
         return state
 
     def action_spec(self):
@@ -175,6 +201,7 @@ class DmControlRuntime(SimulationRuntime):
         time_step = self.environment.reset()
         self._apply_robot_initial_positions()
         self._apply_object_initial_poses()
+        self._reset_finger_motion()
         return time_step
 
     def _apply_robot_initial_positions(self) -> None:
@@ -417,7 +444,7 @@ class DmControlRuntime(SimulationRuntime):
             if actuator_id is None:
                 raise ValueError(f"No position actuator for joint: {joint_name}")
             action[actuator_id] = float(position)
-        return action
+        return self._finger_motion.apply(action, self.config.simulation.timestep) if self._finger_motion is not None else action
 
     def _build_scene_config_from_physics(
         self,

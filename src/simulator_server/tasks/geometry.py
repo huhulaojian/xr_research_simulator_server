@@ -58,6 +58,58 @@ def overlap_ratio(subject: Footprint, target: Footprint) -> float:
     return (overlap_width * overlap_height) / subject.area
 
 
+def rotated_overlap_ratio(
+    subject: Footprint,
+    target: Footprint,
+    subject_yaw: float,
+    target_yaw: float = 0.0,
+) -> float:
+    """Intersect two oriented rectangles; divide by the subject's area.
+
+    Centers are in world-plane coordinates and sizes in each rectangle's local
+    axes. Work in the target frame, then clip against its four axis-aligned edges.
+    """
+    if subject.area <= 0.0 or target.area <= 0.0:
+        return 0.0
+    cos_target, sin_target = math.cos(target_yaw), math.sin(target_yaw)
+    dx = subject.center[0] - target.center[0]
+    dy = subject.center[1] - target.center[1]
+    center = (cos_target * dx + sin_target * dy, -sin_target * dx + cos_target * dy)
+    angle = subject_yaw - target_yaw
+    cos_angle, sin_angle = math.cos(angle), math.sin(angle)
+    half_x, half_y = subject.size[0] * 0.5, subject.size[1] * 0.5
+    polygon = [
+        (center[0] + cos_angle * x - sin_angle * y,
+         center[1] + sin_angle * x + cos_angle * y)
+        for x, y in ((-half_x, -half_y), (half_x, -half_y),
+                     (half_x, half_y), (-half_x, half_y))
+    ]
+    for axis in (0, 1):
+        for sign in (-1, 1):
+            bound = target.size[axis] * 0.5
+            clipped = []
+            previous = polygon[-1]
+            previous_distance = sign * previous[axis] - bound
+            for current in polygon:
+                current_distance = sign * current[axis] - bound
+                if (previous_distance <= 0.0) != (current_distance <= 0.0):
+                    fraction = previous_distance / (previous_distance - current_distance)
+                    clipped.append(tuple(
+                        previous[i] + fraction * (current[i] - previous[i]) for i in (0, 1)
+                    ))
+                if current_distance <= 0.0:
+                    clipped.append(current)
+                previous, previous_distance = current, current_distance
+            polygon = clipped
+            if len(polygon) < 3:
+                return 0.0
+    twice_area = abs(sum(
+        first[0] * second[1] - second[0] * first[1]
+        for first, second in zip(polygon, polygon[1:] + polygon[:1])
+    ))
+    return min(1.0, max(0.0, twice_area * 0.5 / subject.area))
+
+
 def axes_from_names(names: list[str] | tuple[str, str]) -> tuple[int, int]:
     if len(names) != 2:
         raise ValueError("table_plane_axes must contain exactly two axes")

@@ -1,0 +1,9 @@
+syntax = "proto3";
+package research_acquisition;
+import "google/protobuf/wrappers.proto";
+// Small JSON metadata envelopes only; model/asset bytes never pass through HTC.
+service ResearchAcquisitionService {
+  rpc ProbeClock(google.protobuf.StringValue) returns (google.protobuf.StringValue);
+  rpc GetSnapshot(google.protobuf.StringValue) returns (google.protobuf.StringValue);
+  rpc ImportSimulationAssets(google.protobuf.StringValue) returns (google.protobuf.StringValue);
+}

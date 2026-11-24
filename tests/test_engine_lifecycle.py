@@ -52,3 +52,20 @@ def _run(coro):
     import asyncio
 
     return asyncio.run(coro)
+
+
+def test_physical_finger_profile_reaches_authoritative_frame_and_terminal_event():
+    from simulator_server.runtime.base import SimulationFrame
+    from simulator_server.tasks.base import TaskEventState
+    profile = {"profile_id": "brainco_compliant_grasp_v1", "object_attachment": False,
+               "peak_actuator_torque_nm": .4}
+    engine = SimulationEngine(SimpleNamespace(), _Runtime(),
+        CommandBuffer(["joint_a"], max_target_jump=1, command_timeout_sec=.25))
+    engine.active_trial_id = "trial"
+    engine.active_task = SimpleNamespace(evaluate=lambda: ("success", {"score": 1}),
+        drain_events=lambda: [TaskEventState("success", payload={"score": 1})])
+    frame = SimulationFrame("trial", 42, 1., 123, None, [], [], "running", {"finger_control": profile})
+    engine._record_frame_locked(frame)
+    assert engine.latest_frame.task_payload["finger_control"] == profile
+    assert engine.latest_frame.task_payload["score"] == 1
+    assert engine._events[-1].payload["finger_control"] == profile

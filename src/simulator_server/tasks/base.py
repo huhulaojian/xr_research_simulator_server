@@ -6,6 +6,8 @@ from typing import Any
 import numpy as np
 from dm_control.rl.control import Task as DmControlTask
 
+from simulator_server.tasks.drop import DropDetector
+
 
 TaskState = str
 
@@ -31,6 +33,7 @@ class TaskAdapter(DmControlTask):
         self._random = np.random.RandomState(None)
         self.task_type = task_type
         self.task_config = task_config
+        self._drop_detector = DropDetector(task_config.get("drop_failure"))
         self.task_state: TaskState = TASK_NOT_STARTED
         self.task_payload: dict[str, Any] = {}
         self._events: list[TaskEventState] = []
@@ -41,6 +44,7 @@ class TaskAdapter(DmControlTask):
         return str(self.task_config.get("mjcf_path", ""))
 
     def reset(self, trial_context: dict[str, Any], random_seed: int) -> None:
+        self._drop_detector.reset()
         self._random = np.random.RandomState(random_seed)
         self.task_state = TASK_NOT_STARTED
         self.task_payload = {
@@ -52,6 +56,7 @@ class TaskAdapter(DmControlTask):
         self._paused_seconds = 0.0
 
     def start_trial(self, sim_time: float) -> None:
+        self._drop_detector.reset()
         self._paused_at = None
         self._paused_seconds = 0.0
         self.task_state = TASK_RUNNING

@@ -7,16 +7,13 @@ push_object_freejoint: "push_t_object_freejoint"
 table_plane_axes: ["x", "y"]
 yaw_axis: "z"
 target_pose:
-  position: [0.55, 0.05, 1.035]
+  position: [0.40, 0.05, 1.005]
   yaw_degrees: 0.0
 initial_pose:
-  position: [0.35, -0.08, 1.035]
+  position: [0.35, -0.08, 1.005]
 initial_yaw_offset_degrees: 90.0
-position_tolerance_meters: 0.01
-yaw_tolerance_degrees: 5.0
-required_part_overlap_ratio: 0.75
+required_part_overlap_ratio: 0.65
 required_stable_seconds: 0.2
-velocity_threshold: 0.02
 parts:
   horizontal:
     local_center: [0.0, 0.0, 0.0]
@@ -26,30 +23,35 @@ parts:
     size: [0.04, 0.08, 0.03]
 target_parts:
   horizontal:
-    center: [0.55, 0.05, 1.035]
+    center: [0.40, 0.05, 1.005]
     size: [0.12, 0.04, 0.01]
   vertical:
-    center: [0.55, 0.01, 1.035]
+    center: [0.40, 0.01, 1.005]
     size: [0.04, 0.08, 0.01]
-failure_zone:
-  center: [0.55, -0.35, 1.035]
-  size: [0.8, 0.20, 0.08]
+drop_failure:
+  ground_geom: "ground"
+  table_geom: "push_t_table_geom"
+  object_geoms:
+    - "push_t_object_horizontal_geom"
+    - "push_t_object_vertical_geom"
+  clearance_meters: 0.05
+  required_seconds: 0.2
 objects:
   - object_id: "push_t_object"
     semantic_type: "task_object"
     body_name: "push_t_object"
     initial_pose:
-      position: [0.35, -0.08, 1.035]
+      position: [0.35, -0.08, 1.005]
       rotation: [0.0, 0.0, 0.70710678, 0.70710678]
   - object_id: "table"
     semantic_type: "table"
     body_name: "table"
     initial_pose:
-      position: [0.55, 0.0, 0.98]
+      position: [0.55, 0.0, 0.95]
       rotation: [0.0, 0.0, 0.0, 1.0]
   - object_id: "receiver"
     semantic_type: "receiver"
     body_name: "receiver"
     initial_pose:
-      position: [0.55, 0.05, 1.022]
+      position: [0.40, 0.05, 0.992]
       rotation: [0.0, 0.0, 0.0, 1.0]

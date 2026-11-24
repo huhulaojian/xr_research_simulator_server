@@ -2,7 +2,9 @@
 
 > 2026-11-04 后续调整已实施：Trial 间 X 确认定位、A 同步暂停实验时间、遥测幂等重试与终态保留。下文保留原方案背景，其中 X 无绑定、暂停继续计时、仅 HTC 改动等限制已被新需求取代；现行行为以 [实验流程](EXPERIMENT_FLOW.md) 为准。
 
-更新日期：2026-11-02。已确认采用一个 Research Session 包含多个 Trial、每个 Trial 使用独立 Teleop session 的方案；HTC 已实施本方案，真实三服务和设备联调仍待完成；当前代码行为见 [实验流程](EXPERIMENT_FLOW.md)。
+> 当前验收状态（2026-11-23）：本地三服务与HTC USB已完成12 Trial/12份最终TLX，含末题评分与Session正常完成。下文“联调待完成”仅是11月初的历史状态；现行流程与剩余检查见[实验流程](EXPERIMENT_FLOW.md)和[最新研究报告](../../XRTELEOPHTC/docs/research-study-readiness/index.html)。
+
+历史方案日期：2026-11-02。已确认采用一个 Research Session 包含多个 Trial、每个 Trial 使用独立 Teleop session 的方案；HTC 已实施本方案，真实三服务和设备联调仍待完成；当前代码行为见 [实验流程](EXPERIMENT_FLOW.md)。
 
 **ARGUS 提供通用控制能力，HTC Research 决定按键如何影响 Trial，Teleop 执行控制状态转换。** MainScene 和 ARGUS 不引入 Research 概念。本方案的代码修改限定于 HTC Research 的流程编排、会话资源管理、UI 和按键逻辑；Simulator、Telemetry、Teleop 服务及 ARGUS 复用现有接口和行为，无需为此修改代码。
 

@@ -1,0 +1,11 @@
+{
+  "scope": "Historical HTC trial from 2026-11-07; does not certify current build quality",
+  "trial_id": "414dce9e879c443b9d31b50b29290d37",
+  "eye_samples": 1005,
+  "combined_valid": 1005,
+  "gaze_hits": 0,
+  "eye_source_duration_seconds": 31.48240519699901,
+  "median_interval_ms": 31.467708499803848,
+  "observed_mean_hz": 31.890828979474033,
+  "valid_semantic_hit_samples": 0
+}

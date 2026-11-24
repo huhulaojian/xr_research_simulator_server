@@ -8,6 +8,7 @@ from dataclasses import dataclass
 import grpc
 from loguru import logger
 
+from simulator_server.acquisition_service import register_metadata
 from simulator_server.config import load_config, parse_args
 from simulator_server.control.command_buffer import CommandBuffer
 from simulator_server.core.engine import SimulationEngine
@@ -69,6 +70,7 @@ async def serve(components: AppComponents, start_headless_driver: bool = True) -
         ResearchSimulationServicer(config, engine),
         server,
     )
+    register_metadata(server, config, engine)
     address = f"{config.server.host}:{config.server.simulation_port}"
     server.add_insecure_port(address)
     try:
