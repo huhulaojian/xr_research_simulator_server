@@ -1,6 +1,6 @@
 # Current Research Experiment Flow
 
-Updated: 2026-11-23. This document describes the current HTC client orchestration and the contracts implemented by the three services. It is the shared flow reference; service internals remain in each repository. The agreed preparation boundary is summarized below and detailed in [Research Lifecycle Recommendations](RESEARCH_LIFECYCLE_RECOMMENDATIONS.md). The local three-service/HTC USB normal flow has completed one layout-blocked L4 hardware pilot: 12/12 Trials and 12/12 final TLX responses, including the last Trial, with matching local/remote records and a completed Session. New insertion rules and post-pilot UI/position changes still require targeted device retesting; fault injection and the task-blocked order are separate checks. See the [current readiness report](../../XRTELEOPHTC/docs/research-study-readiness/index.html).
+Updated: 2026-11-23. This document describes the current HTC client orchestration and the contracts implemented by the three services. It is the shared flow reference; service internals remain in each repository. The agreed preparation boundary is summarized below and detailed in [Research Lifecycle Recommendations](RESEARCH_LIFECYCLE_RECOMMENDATIONS.md). The local three-service/HTC USB normal flow has completed one layout-blocked L4 hardware pilot: 12/12 Trials and 12/12 final TLX responses, including the last Trial, with matching local/remote records and a completed Session. New insertion rules and post-pilot UI/position changes still require targeted device retesting; fault injection and the task-blocked order are separate checks. See the [current readiness report](../../xr_research_analysis/reports/research-study-readiness/index.html).
 
 HTC ends each Teleop session successfully before simulator load/reset and starts the next session afterwards. This uses the existing disabled-mode guard. The former retained-session and post-Launch reload conflicts are addressed in the client; Teleop server and ARGUS code remain unchanged. The pause-clock and retry changes require updated Research Simulator and Research Telemetry services.
 
@@ -12,13 +12,14 @@ HTC ends each Teleop session successfully before simulator load/reset and starts
 | `ARGUS` | Shared V3 selection, inputs, command synchronization, control coordination, configuration UI and media; no Research-specific protocols or experiment logic |
 | `xr_teleop_server_lite` | Robot capabilities and exclusive Teleop session, input processing and robot control; does not own Research trial IDs |
 | `xr_research_simulator_server` | dm_control/MuJoCo physics, scene load/reset, task state, countdown, joint/object state and task events |
-| `xr_research_telemetry_server` | One global active trial, Unity data ingestion, passive ROS recording, JSON/JSONL storage and optional Rerun export |
+| `xr_research_telemetry_server` | One global active trial, Unity data ingestion, passive ROS recording, raw JSON/JSONL storage and frozen asset archival |
+| `xr_research_analysis` | Offline integrity/clock audits, calibration, AOI, features, statistics/information theory, Rerun and reports |
 
 Unity connects to Teleop V3 at the selected discovery endpoint, and to `ResearchTelemetryService` and `ResearchSimulationService` at ports `50061` and `50062` by default. HTC derives the Research addresses from the selected Teleop host unless configured otherwise. Creating a client channel alone does not prove service availability.
 
 Services do not orchestrate one another through gRPC. Teleop controls the simulator through ROS2 service calls and command topics; telemetry subscribes passively. Neither producer waits for telemetry acknowledgements.
 
-HTC currently provides three tasks (`pick_place`, `push_t`, `insert_block`) for `CASBOT_02_7DA / brainco_hand`, crossed with four spatial conditions to form 12 planned Trials, arranged in layout-blocked or task-blocked groups with saved allocation and order. Simulator additionally supports `empty` and W1 + F90 assets; that does not provide W1 Research task prefabs in HTC. See the [HTC Research description](../../XRTELEOPHTC/docs/RESEARCH_PROJECT_DESCRIPTION.md) for scene configuration and layout.
+HTC currently provides three tasks (`pick_place`, `push_t`, `insert_block`) for `CASBOT_02_7DA / brainco_hand`, crossed with five spatial conditions to form 15 planned Trials, arranged in layout-blocked or task-blocked groups with saved allocation and order. The HTC client places the robot on the operator’s left (+30°) or right (−30°) for the two side-by-side conditions. Both use the same simulator task assets and joint controls. Simulator additionally supports `empty` and W1 + F90 assets; that does not provide W1 Research task prefabs in HTC. See the [HTC Research description](../../XRTELEOPHTC/docs/RESEARCH_PROJECT_DESCRIPTION.md) for scene configuration and layout.
 
 ## Distinct Lifecycles
 
@@ -115,7 +116,7 @@ Simulator publishes measured `/joint_states` after scene load, by default at 50 
 
 Teleop RL does not publish `/orig_command`; HTC Research supplies raw controller poses, buttons and axes through its telemetry client. Simulator publishes `/research/sim/state` through ROS2 using `std_msgs/String` and the versioned `simulation_state_v1` payload. Telemetry archives matching active-trial samples and derives task-state transition records; no separate `/research/sim/event` publisher is implemented. HTC continues to consume its own simulator gRPC API. Telemetry also records configured ROS commands, measured joints, Unity eye/interaction data, trial context and result.
 
-`RegisterTrialContext` opens the single active recording window and `EndTrial` closes it. Samples outside that window are ignored. JSON/JSONL are the raw records; `manifest.json` lists actual files and counts. Rerun export is optional and export failure does not fail trial finalization.
+`RegisterTrialContext` opens the single active recording window and `EndTrial` closes it. Samples outside that window are ignored. JSON/JSONL are the raw records; `manifest.json` lists actual files and counts. All offline processing and Rerun belong to [xr_research_analysis](../../xr_research_analysis/docs/OFFLINE_ANALYSIS.md); no analysis process runs in trial finalization.
 
 ## Documentation Ownership
 

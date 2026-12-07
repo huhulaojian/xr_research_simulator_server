@@ -320,7 +320,7 @@ Unity receives this state/event and then performs the trial transition. Current 
 
 This simulator may record local debug traces later, but the canonical experiment registry belongs to `xr_research_telemetry_server`.
 
-Full simulator object/task state and event streams are currently delivered to HTC over gRPC, not automatically archived by telemetry. Adding ROS2 observation publishers and passive telemetry subscriptions is future work; current ROS recording covers configured commands and measured joint feedback.
+Simulator delivers state/events to HTC over gRPC and independently publishes `/research/sim/state` through ROS2. Telemetry passively archives matching-trial state frames and indexes task-state changes; commands and measured joint feedback remain separate streams. Offline reconstruction and research analysis belong to `xr_research_analysis`.
 
 ## Current Milestones
 
@@ -356,3 +356,7 @@ Next:
 - Per-task reset distributions.
 - Contact filtering and semantic contact IDs.
 - Headless rendering or segmentation streams if needed later.
+
+## Offline research analysis
+
+Simulator owns live physics, task evaluation and asset-source metadata; Telemetry captures and archives the raw evidence. Offline audits, clock mapping, five-point correction, AOI, statistics/information theory and Rerun are maintained only in [xr_research_analysis](../../xr_research_analysis/docs/OFFLINE_ANALYSIS.md). Existing raw archives remain read-only. Physical task validation/benchmarks remain simulator development tools; they do not replace experimental-data analysis.

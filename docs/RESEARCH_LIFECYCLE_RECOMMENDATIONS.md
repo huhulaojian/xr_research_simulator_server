@@ -2,7 +2,7 @@
 
 > 2026-11-04 后续调整已实施：Trial 间 X 确认定位、A 同步暂停实验时间、遥测幂等重试与终态保留。下文保留原方案背景，其中 X 无绑定、暂停继续计时、仅 HTC 改动等限制已被新需求取代；现行行为以 [实验流程](EXPERIMENT_FLOW.md) 为准。
 
-> 当前验收状态（2026-11-23）：本地三服务与HTC USB已完成12 Trial/12份最终TLX，含末题评分与Session正常完成。下文“联调待完成”仅是11月初的历史状态；现行流程与剩余检查见[实验流程](EXPERIMENT_FLOW.md)和[最新研究报告](../../XRTELEOPHTC/docs/research-study-readiness/index.html)。
+> 当前验收状态（2026-11-23）：本地三服务与HTC USB已完成12 Trial/12份最终TLX，含末题评分与Session正常完成。下文“联调待完成”仅是11月初的历史状态；现行流程与剩余检查见[实验流程](EXPERIMENT_FLOW.md)和[最新研究报告](../../xr_research_analysis/reports/research-study-readiness/index.html)。
 
 历史方案日期：2026-11-02。已确认采用一个 Research Session 包含多个 Trial、每个 Trial 使用独立 Teleop session 的方案；HTC 已实施本方案，真实三服务和设备联调仍待完成；当前代码行为见 [实验流程](EXPERIMENT_FLOW.md)。
 

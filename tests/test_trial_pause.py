@@ -8,8 +8,6 @@ import pytest
 from simulator_server.tasks.base import TASK_RUNNING, TASK_SUCCESS, TASK_TIMEOUT
 from simulator_server.tasks.config import load_task_config
 from simulator_server.tasks.registry import create_task_adapter
-from simulator_server.core.engine import SimulationEngine
-from simulator_server.control.command_buffer import CommandBuffer
 
 
 def task_and_evaluate(name, *, at_goal=False):
@@ -67,18 +65,23 @@ def test_pause_does_not_count_toward_stable_success(name):
 
 
 def test_pause_rejects_stale_trial_without_changing_current_clock():
+    from simulator_server.main import _build_components
+
     task, evaluate = task_and_evaluate('pick_place')
     evaluate(10.1)
-    engine = SimulationEngine(SimpleNamespace(), SimpleNamespace(),
-                              CommandBuffer(['joint'], max_target_jump=1, command_timeout_sec=.25))
+    engine = _build_components(SimpleNamespace(config='configs/simulator_server.yaml')).engine
+    asyncio.run(engine.load_task('CASBOT_02_7DA', 'pick_place'))
     engine.active_trial_id = 'trial'
     engine.active_task = task
     engine.latest_frame = SimpleNamespace(sim_time=10.1)
-    with pytest.raises(ValueError, match='matching active trial'):
-        asyncio.run(engine.set_trial_paused('old', True))
-    assert not task.is_paused
-    assert asyncio.run(engine.set_trial_paused('trial', True)) == 10.1
-    assert task.is_paused
+    try:
+        with pytest.raises(ValueError, match='matching active trial'):
+            asyncio.run(engine.set_trial_paused('old', True))
+        assert not task.is_paused
+        assert asyncio.run(engine.set_trial_paused('trial', True)) == 10.1
+        assert task.is_paused
+    finally:
+        engine.runtime.physics.free()
 
 
 def test_pick_place_visible_receiver_is_the_success_target():

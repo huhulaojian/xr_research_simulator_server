@@ -14,7 +14,9 @@ def test_insert_block_config_loads_from_task_asset_directory():
     assert config["required_insertion_depth_meters"] == 0.05
     assert config["maximum_insertion_depth_meters"] == 0.18
     assert config["fit_contact_tolerance_meters"] == 0.0005
+    assert config["require_bimanual_grasp"] is False
     assert config["require_grasp_during_hold"] is False
+    assert config["success_rule_version"] == "round_insert_v3"
     assert config["insertion_depth_reference"] == "tip"
     assert "velocity_threshold" not in config
 
@@ -124,7 +126,7 @@ def test_small_tilt_that_physically_fits_is_not_rejected_by_an_extra_angle_gate(
     assert task.task_payload['bore_fit']
 
 
-def test_seated_insertion_remembers_bimanual_grasp_and_reset_clears_it():
+def test_seated_insertion_succeeds_without_grasp_history_after_reset():
     task = InsertBlockTaskAdapter(load_task_config(_asset_root(), "insert_block", {}))
     task.start_trial(0)
     task._evaluate_at(0, (-.12, 0, 1.2), (0, 0, 1.2), 0,
@@ -138,8 +140,27 @@ def test_seated_insertion_remembers_bimanual_grasp_and_reset_clears_it():
     task.start_trial(1)
     for time in (1., 1.31):
         task._evaluate_at(time, (.109, 0, 1.205), (0, 0, 1.2), 0)
-    assert task.task_state == TASK_RUNNING
+    assert task.task_state == TASK_SUCCESS
     assert not task.task_payload['bimanual_grasp_seen']
+
+
+def test_insertion_without_any_grasp_requires_continuous_stable_geometry():
+    task = InsertBlockTaskAdapter(load_task_config(_asset_root(), "insert_block", {}))
+    task.start_trial(0)
+    task._evaluate_at(0, (-.015, 0, 1.2), (0, 0, 1.2), 0)
+    task._evaluate_at(.29, (-.015, 0, 1.2), (0, 0, 1.2), 0)
+    assert task.task_state == TASK_RUNNING
+    # Moving outside the bore must reset the dwell even with sufficient depth.
+    task._evaluate_at(.30, (-.015, .006, 1.2), (0, 0, 1.2), 0)
+    assert task.task_payload['stable_seconds'] == 0
+    task._evaluate_at(.40, (-.015, 0, 1.2), (0, 0, 1.2), 0)
+    task._evaluate_at(.69, (-.015, 0, 1.2), (0, 0, 1.2), 0)
+    assert task.task_state == TASK_RUNNING
+    task._evaluate_at(.71, (-.015, 0, 1.2), (0, 0, 1.2), 0)
+    assert task.task_state == TASK_SUCCESS
+    assert not task.task_payload['bimanual_grasp_seen']
+    assert not task.task_payload['grasp_satisfied']
+    assert task.task_payload['reason'] == 'insert_block_success'
 
 
 def _task_config(**overrides):

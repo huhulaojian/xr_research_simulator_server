@@ -15,7 +15,7 @@ from simulator_server.robots.robot_config import load_robot_config
 from simulator_server.runtime.base import (
     RobotJointState, SceneConfigState, SimulationFrame, SimulationRuntime,
 )
-from simulator_server.tasks.base import TaskAdapter
+from simulator_server.tasks.base import TASK_RUNNING, TaskAdapter
 from simulator_server.tasks.config import load_task_config
 from simulator_server.tasks.registry import create_task_adapter
 
@@ -38,6 +38,7 @@ class SimulationEngine:
         self._loop_task: asyncio.Task[None] | None = None
         self._events: deque[SimulationEvent] = deque(maxlen=1000)
         self._scene_revision = 0
+        self._command_rejection_logged = False
 
     def acquisition_asset_manifest(self):
         from simulator_server.acquisition_assets import source_manifest
@@ -125,6 +126,32 @@ class SimulationEngine:
             allow_partial_commands=robot_config.allow_partial_commands,
             discrete_joint_names=robot_config.discrete_joint_names,
         )
+        self._command_rejection_logged = False
+
+    def submit_joint_command(self, joint_names: list[str], positions: list[float]) -> bool:
+        # Serialize ROS admission with measured-pose reanchoring and resume checks.
+        with self._lock:
+            accepted = self.command_buffer.submit(joint_names, positions)
+            if not accepted and not self._command_rejection_logged:
+                logger.warning("Simulator rejected joint command: {}",
+                               self.command_buffer.snapshot().last_reject_reason)
+            self._command_rejection_logged = not accepted
+            return accepted
+
+    def _command_admission_locked(self) -> dict[str, Any]:
+        command = self.command_buffer.snapshot()
+        if not command.teleoperation_enabled:
+            state = "disabled"
+        elif command.last_reject_reason:
+            state = "rejected"
+        elif command.last_received_monotonic is None:
+            state = "awaiting_command"
+        elif command.stale:
+            state = "stale"
+        else:
+            state = "accepted"
+        return {"schema_version": "simulation_command_admission_v1", "state": state,
+                "last_reject_reason": command.last_reject_reason}
 
     async def start_trial(self, trial_id: str) -> float:
         with self._lock:
@@ -149,7 +176,23 @@ class SimulationEngine:
                 raise ValueError("No matching active trial")
             if self.latest_frame is None:
                 raise ValueError("Wait for the first simulation frame before pausing")
+            if self.active_task.task_state != TASK_RUNNING:
+                raise ValueError("Only a running task can pause or resume")
             sim_time = self.latest_frame.sim_time
+            if paused and not self.active_task.is_paused:
+                enabled = self.command_buffer.snapshot().teleoperation_enabled
+                # This is a trusted measured-pose hold, never an external command
+                # exception to max_target_jump. Reset also clears admission evidence.
+                self._reset_command_buffer_locked(teleoperation_enabled=enabled)
+                logger.info("Trial {} paused; command targets reanchored to measured pose", trial_id)
+            elif not paused and self.active_task.is_paused:
+                admission = self._command_admission_locked()
+                if admission["state"] != "accepted":
+                    raise RuntimeError(
+                        f"Cannot resume trial: simulator command admission is {admission['state']}"
+                        + (f": {admission['last_reject_reason']}" if admission["last_reject_reason"] else "")
+                    )
+                logger.info("Trial {} resume confirmed: fresh joint command accepted", trial_id)
             self.active_task.set_paused(sim_time, paused)
             return sim_time
 
@@ -254,7 +297,8 @@ class SimulationEngine:
                 object_poses=frame.object_poses,
                 contacts=frame.contacts,
                 task_state=task_state,
-                task_payload={**task_payload, **frame.task_payload},
+                task_payload={**task_payload, **frame.task_payload,
+                              "command_admission": self._command_admission_locked()},
             )
             for task_event in self.active_task.drain_events():
                 self._events.append(

@@ -15,7 +15,7 @@ def test_task_config_loads_from_task_asset_directory():
 
     assert config["scene_id"] == "pick_place_dm_control"
     assert config["primary_object_body"] == "pick_place_primary_object"
-    assert config["required_overlap_ratio"] == 0.65
+    assert config["required_overlap_ratio"] == 0.75
     assert config["support_surface_body"] == "table"
     assert config["objects"][0]["object_id"] == "pick_place_primary_object"
 
@@ -69,8 +69,10 @@ def test_stationary_projection_without_table_contact_never_succeeds(required_sta
     assert not task.drain_events()
 
 
-@pytest.mark.parametrize("offset, expected", [(0.35, TASK_SUCCESS), (0.3501, TASK_RUNNING)])
-def test_65_percent_coverage_boundary_with_table_contact(offset, expected):
+@pytest.mark.parametrize("offset, expected", [
+    (0.25, TASK_SUCCESS), (0.2501, TASK_RUNNING), (0.35, TASK_RUNNING),
+])
+def test_75_percent_coverage_boundary_with_table_contact(offset, expected):
     task = PickPlaceTaskAdapter(_task_config())
     task.start_trial(0.0)
     for time in (0.0, 0.31):
@@ -155,7 +157,7 @@ def _task_config(**overrides):
         "primary_object_body": "cube",
         "primary_object_size": [1.0, 1.0, 1.0],
         "table_plane_axes": ["x", "y"],
-        "required_overlap_ratio": 0.65,
+        "required_overlap_ratio": 0.75,
         "required_stable_seconds": 0.3,
         "velocity_threshold": 0.01,
         "time_limit_seconds": 10.0,

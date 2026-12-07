@@ -468,3 +468,7 @@ See [Current Research Experiment Flow](docs/EXPERIMENT_FLOW.md) for implemented 
 ## HTC 练习上下文（2026-11-21）
 
 Research `TrialContext` 新增 `purpose`、`calibration_id`、`practice_stage`，经 ResetTrial 原样传入任务与运行时上下文。练习教学/队列由 HTC 持有；仿真沿用相同任务、时限、物理复位与终态，不增加眼动校准任务，也不在眼动参考采集阶段启动 Trial。该协议更新不涉及遥操服务端或 ARGUS。
+
+## Offline research analysis
+
+Simulator owns live physics, task evaluation and asset-source metadata; Telemetry captures and archives the raw evidence. Offline audits, clock mapping, five-point correction, AOI, statistics/information theory and Rerun are maintained only in [xr_research_analysis](../xr_research_analysis/docs/OFFLINE_ANALYSIS.md). Existing raw archives remain read-only. Physical task validation/benchmarks remain simulator development tools; they do not replace experimental-data analysis.

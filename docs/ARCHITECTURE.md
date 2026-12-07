@@ -139,6 +139,47 @@ mode uses dm_control's own clock with the same configured timestep.
 The engine reads the latest accepted target and passes it to runtime actuator
 control during each physics step.
 
+### Trial pause and recovery admission
+
+On the first `SetTrialPaused(true)` for an active running trial, the engine holds
+the current measured joint pose and resets the command buffer to that same pose,
+preserving teleoperation enablement and the existing jump/partial/finger rules.
+It clears previous command-admission evidence without changing positions,
+velocities, objects, or physics time. Duplicate pause requests do not reanchor
+again or erase subsequently accepted commands.
+
+HTC's existing A recovery sequence reacquires control using measured-pose hold
+commands, waits for Teleop tracking, then calls `SetTrialPaused(false)`. Simulator
+acknowledges that last call only after a fresh command has been accepted since
+the pause, with mode still enabled and no current rejection. Missing, stale,
+disabled, or rejected command evidence returns a negative acknowledgement and
+keeps task time paused. This is a simulator admission check at the existing
+trial-resume boundary; Teleop's tracking state alone is not an acknowledgement
+of simulator acceptance. No new ROS or gRPC protocol is needed.
+
+ROS command admission, reanchoring, physics, and resume confirmation share the
+engine lock. External commands still pass `control.max_target_jump` after
+reanchoring; a pause is never permission to accept an arbitrary target jump.
+The first rejection in each rejection streak is logged. Every task frame also
+includes `command_admission` (`simulation_command_admission_v1`) with `state`
+(`disabled`, `awaiting_command`, `accepted`, `rejected`, or `stale`) and
+`last_reject_reason`, so the existing telemetry state stream preserves evidence.
+
+Recovery regressions are in `tests/test_control_recovery.py`, including the
+captured wrist/table obstruction in `tests/fixtures/wrist_table_recovery.json`.
+Run the real ROS/gRPC integration check on this Mac with an unused ROS domain:
+
+```bash
+ROS_DOMAIN_ID=98 bash scripts/macos_env.sh runtime python scripts/validate_control_recovery.py
+```
+
+This check uses the production tracking monitor, triggers collision protection,
+waits with the trial clock paused, sends measured acquisition holds and the
+existing A-equivalent resume RPC sequence, verifies movement away from the
+obstruction, and checks that a 0.5 rad jump is rejected by the unchanged 0.25 rad
+limit. It writes a JSON result under `.local/macos/control-recovery-20261125/`.
+It does not synthesize headset input or replace physical HTC A-button retesting.
+
 ## dm_control Environment Boundary
 
 SimulatorServer should use dm_control's native `Environment` and `Task`
@@ -483,3 +524,7 @@ a successful placeholder load must not be treated as experiment readiness.
   derives task-state transitions from `/research/sim/state` samples.
 - contacts are not implemented yet.
 - weak hold behavior for non-control joints is documented but not implemented.
+
+## Offline research analysis
+
+Simulator owns live physics, task evaluation and asset-source metadata; Telemetry captures and archives the raw evidence. Offline audits, clock mapping, five-point correction, AOI, statistics/information theory and Rerun are maintained only in [xr_research_analysis](../../xr_research_analysis/docs/OFFLINE_ANALYSIS.md). Existing raw archives remain read-only. Physical task validation/benchmarks remain simulator development tools; they do not replace experimental-data analysis.

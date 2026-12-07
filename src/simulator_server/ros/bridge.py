@@ -154,7 +154,7 @@ class RosBridge:
         self._motion_status_publisher.publish(message)
 
     def _handle_joint_data(self, message) -> None:
-        self.command_buffer.submit(
+        self.engine.submit_joint_command(
             list(message.name),
             [float(value) for value in message.position],
         )
@@ -170,6 +170,9 @@ class RosBridge:
             or any(not math.isfinite(value) for value in positions)
         ):
             logger.warning("Rejected malformed fake-joints command")
+            # Preserve the rejection in admission evidence as well. Otherwise
+            # an earlier fresh valid frame could incorrectly confirm recovery.
+            self.engine.submit_joint_command(names, positions)
             return
         joint_names = []
         joint_positions = []
@@ -177,7 +180,7 @@ class RosBridge:
             if name not in self._fake_base_joint_names:
                 joint_names.append(name)
                 joint_positions.append(position)
-        self.command_buffer.submit(joint_names, joint_positions)
+        self.engine.submit_joint_command(joint_names, joint_positions)
 
     def _publish_joint_states(self) -> None:
         if self._joint_state_publisher is None or self._node is None:

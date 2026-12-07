@@ -155,9 +155,9 @@ the simulator colors.
 
 | Task | Time limit | Current success requirements |
 | --- | --- | --- |
-| `pick_place` | 60 s | table contact, overlap >= 0.65 and linear speed <= 0.02 m/s, held for 0.25 s |
+| `pick_place` | 60 s | table contact, overlap >= 0.75 and linear speed <= 0.02 m/s, held for 0.25 s |
 | `push_t` | 120 s | both rotated part overlaps >= 0.65, held continuously for 0.2 s; no position, angle, speed or hand-release gate |
-| `insert_block` | 120 s | left-hand rear sleeve grip and right-hand cylinder grip; local radial error <= 3 mm, axis error <= 3 degrees, tip depth 50–65 mm and a bore-fit check, held for 0.3 s; no speed gate |
+| `insert_block` | 120 s | tip depth 50–180 mm plus 0.5 mm contact tolerance and a bore-fit check, held for 0.3 s; grasp recognition is not required |
 
 All three adapters evaluate timeout before confirmed drop and success checks,
 and emit one terminal event per reset. The old table-edge failure regions have
@@ -218,7 +218,7 @@ AND object_linear_speed <= velocity_threshold
 AND all conditions hold for required_stable_seconds
 ```
 
-The overlap threshold is 65%. Contact is read from MuJoCo's active object/table
+The overlap threshold is 75%. Contact is read from MuJoCo's active object/table
 constraints with non-positive separation; proximity alone, touching the ground,
 or hand contact does not satisfy placement. Losing table contact resets the
 stable timer. Hand release is not required: an object resting on the table can
@@ -364,13 +364,15 @@ The projected cylinder cross-section must fit the 22.5 mm bore radius. This
 replaces the previous extra 3 mm offset / 3 degree angle limits and 50–65 mm
 window, which rejected natural wall contact and deeper insertion.
 
-`success_rule_version=round_insert_v2` retains the requirement that this attempt
-has observed simultaneous valid opposing-digit grasps on both objects. Grasp
-history clears at reset/start. Continued grasp is not required once the insertion
-is seated; `bimanual_held`, `bimanual_grasp_seen`, and `grasp_satisfied` remain
-separate payload observations. Left receiver grasps still count only behind
-100 mm from the mouth. Dropped objects still fail and the stable geometry dwell
-still clears when the insertion moves out of alignment.
+`success_rule_version=round_insert_v3` removes grasp recognition from the success
+condition (`require_bimanual_grasp: false`). Insertion to the required depth and
+continuous bore fit for 0.3 active seconds are sufficient, even when neither hand
+has been recognized as grasping. `bimanual_held`, `bimanual_grasp_seen`, and
+`grasp_satisfied` remain contact observations only; a false value does not block
+success. Left receiver grasp observations still count only behind 100 mm from
+the mouth, and grasp history clears at reset/start. Dropped objects still fail
+and the stable geometry dwell still clears when the insertion moves out of
+alignment. The asset generator preserves this rule when regenerating assets.
 
 The completed 12-Trial pilot used the prior rule and records four natural
 insertion timeouts despite the operator reporting insertion. Original outcomes
@@ -385,7 +387,7 @@ locking, position restoration or artificial object damping is used. In the
 production-scene rolling test, an initial 0.1 m/s rolling velocity travels
 4.31 mm; a 0.00001 m rolling-resistance control travels 98.14 mm in one second.
 See [MuJoCo contact parameters](https://mujoco.readthedocs.io/en/stable/modeling.html#contact-parameters)
-and the [current insertion review](../../XRTELEOPHTC/docs/research-study-readiness/index.html#tasks).
+and the [current insertion review](../../xr_research_analysis/reports/research-study-readiness/index.html#tasks).
 
 Dropping either body fails the attempt. Drop detection supports rotated boxes
 and cylinders, including the sleeve back and complete wall union. Receiver

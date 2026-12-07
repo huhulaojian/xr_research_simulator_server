@@ -137,6 +137,19 @@ def test_real_opposing_contacts_allow_bimanual_success(scene):
     assert len(task.drain_events()) == 1
 
 
+def test_production_geometry_succeeds_without_either_hand_contact(scene):
+    task, physics = scene
+    physics.data.mocap_pos[:] += 2
+    sample(scene, 0)
+    sample(scene, .29)
+    assert task.task_state == TASK_RUNNING
+    sample(scene, .31)
+    assert task.task_state == TASK_SUCCESS
+    assert not task.task_payload['left_receiver_held']
+    assert not task.task_payload['right_object_held']
+    assert not task.task_payload['bimanual_grasp_seen']
+
+
 def test_insertion_is_invariant_to_shared_translation_and_full_3d_rotation(scene):
     task, physics = scene
     quat = np.array([.8, .2, -.3, .4]); quat /= np.linalg.norm(quat)
@@ -160,36 +173,29 @@ def test_insertion_is_invariant_to_shared_translation_and_full_3d_rotation(scene
 
 
 @pytest.mark.parametrize('side', ['left', 'right'])
-def test_releasing_either_hand_resets_success_dwell(scene, side):
+def test_releasing_either_hand_does_not_reset_success_dwell(scene, side):
     task, physics = scene
-    task.task_config['require_grasp_during_hold'] = True  # Explicit legacy continuous-contact policy.
     sample(scene, 0)
     sample(scene, .2)
-    original = physics.data.mocap_pos.copy()
     for digit in ('thumb', 'index'):
         body = physics.model.name2id(f'{side}_{digit}_tip_Link', 'body')
         physics.data.mocap_pos[physics.model.body_mocapid[body]] += 2
     sample(scene, .21)
-    sample(scene, .6)
-    assert task.task_state == TASK_RUNNING
     assert not task.task_payload[f'{side}_' + ('receiver_held' if side == 'left' else 'object_held')]
-    assert task.task_payload['stable_seconds'] == 0
-    physics.data.mocap_pos[:] = original
-    sample(scene, .7)
-    sample(scene, .99)
+    assert task.task_payload['stable_seconds'] == pytest.approx(.21)
     assert task.task_state == TASK_RUNNING
-    sample(scene, 1.01)
+    sample(scene, .31)
     assert task.task_state == TASK_SUCCESS
 
 
-def test_swapped_hands_cannot_pass(scene):
+def test_swapped_hands_do_not_prevent_stable_insertion_success(scene):
     task, physics = scene
     left = physics.data.mocap_pos[:2].copy()
     physics.data.mocap_pos[:2] = physics.data.mocap_pos[2:]
     physics.data.mocap_pos[2:] = left
     sample(scene, 0)
     sample(scene, .31)
-    assert task.task_state == TASK_RUNNING
+    assert task.task_state == TASK_SUCCESS
     assert not task.task_payload['bimanual_held']
 
 
@@ -200,8 +206,6 @@ def test_aligned_center_alone_cannot_pass(scene, invalid):
         move(physics, 'insert_block_object', (.55, .5, 1.078))
     else:
         move(physics, 'insert_block_object', (.55, .1, 1.078), [1, 0, 0, 0])
-    # Isolate geometry gates from the simultaneously required physical grasps.
-    task.task_config['require_bimanual_grasp'] = False
     sample(scene, 0)
     sample(scene, .31)
     assert task.task_state == TASK_RUNNING
@@ -283,12 +287,12 @@ def test_production_robot_starts_clear_and_reset_restores_both_free_objects(robo
         physics.free()
 
 
-def test_left_hand_must_grip_the_rear_body_away_from_the_entrance(scene):
+def test_left_grip_outside_rear_region_is_observation_only(scene):
     task, physics = scene
     for digit in ('thumb', 'index'):
         body = physics.model.name2id(f'left_{digit}_tip_Link', 'body')
         physics.data.mocap_pos[physics.model.body_mocapid[body], 1] = .08
     sample(scene, 0)
     sample(scene, .31)
-    assert task.task_state == TASK_RUNNING
+    assert task.task_state == TASK_SUCCESS
     assert not task.task_payload['left_receiver_held']

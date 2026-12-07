@@ -69,7 +69,7 @@ class PickPlaceTaskAdapter(TaskAdapter):
         goal_footprint = _configured_footprint(self.task_config["goal_zone"], table_axes)
 
         overlap = overlap_ratio(object_footprint, goal_footprint)
-        required_overlap = float(self.task_config.get("required_overlap_ratio", 0.65))
+        required_overlap = float(self.task_config.get("required_overlap_ratio", 0.75))
         velocity_threshold = float(self.task_config.get("velocity_threshold", 0.02))
         required_stable = float(self.task_config.get("required_stable_seconds", 0.25))
 

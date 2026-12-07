@@ -73,7 +73,8 @@ def generate(htc_project):
                   insert_object_radius=PEG_RADIUS, insert_object_size=[PEG_LENGTH, 2 * PEG_RADIUS, 2 * PEG_RADIUS],
                   bore_radius_meters=INNER_RADIUS, bore_length_meters=2 * HALF_LENGTH,
                   fit_clearance_meters=0., fit_contact_tolerance_meters=.0005,
-                  require_grasp_during_hold=False, success_rule_version='round_insert_v2',
+                  require_bimanual_grasp=False, require_grasp_during_hold=False,
+                  success_rule_version='round_insert_v3',
                   receiver_grip_min_depth_meters=.10,
                   insertion_depth_reference='tip', required_insertion_depth_meters=.05,
                   maximum_insertion_depth_meters=2 * HALF_LENGTH)

@@ -9,7 +9,7 @@ insert_object_size:
 - 0.035
 receiver_body: receiver
 receiver_object_id: receiver
-require_bimanual_grasp: true
+require_bimanual_grasp: false
 target_frame_body: insert_block_target
 insertion_axis: x
 insertion_sign: 1
@@ -131,4 +131,4 @@ target_frame_offset:
 bore_length_meters: 0.18
 fit_contact_tolerance_meters: 0.0005
 require_grasp_during_hold: false
-success_rule_version: round_insert_v2
+success_rule_version: round_insert_v3
